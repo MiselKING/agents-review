@@ -43,8 +43,9 @@ Once per machine, for each developer.
 4. **GitHub token** (optional; only needed if a run should push a branch or open a PR): github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
    - Repository access: Only select repositories → `agents-review`.
    - Permissions: Contents and Pull requests, both Read and write.
+5. **GitHub MCP token** (optional; lets Claude read issues, PRs and CI logs): the read-only token from the [README](../README.md#github-mcp-server-optional).
 
-Keep both tokens in a password manager. They're never saved on your computer or in the container; you paste them into each new terminal ([Start](#start), step 2). Each developer uses their own.
+Keep the tokens in a password manager. They're never saved on your computer or in the container; you paste them into each new terminal ([Start](#start), step 2). Each developer uses their own.
 
 ## Start
 
@@ -52,11 +53,13 @@ Keep both tokens in a password manager. They're never saved on your computer or 
    ```bash
    git clone https://github.com/MiselKING/agents-review.git ~/agents-review
    ```
-2. Paste your tokens. They stay in this terminal only and are never saved, so paste them again in each new terminal. Skip the GitHub one if runs don't need to push.
+2. Paste your tokens. They stay in this terminal only and are never saved, so paste them again in each new terminal. Skip the GitHub one if runs don't need to push, and the MCP one if they don't need the GitHub MCP server.
    ```bash
    read -rsp "Claude token: " CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN
    
    read -rsp "GitHub token: " GH_TOKEN && export GH_TOKEN
+   
+   read -rsp "GitHub MCP token: " GITHUB_MCP_TOKEN && export GITHUB_MCP_TOKEN
    ```
 3. Start the container:
    ```bash
@@ -91,6 +94,7 @@ echo "claude ${#CLAUDE_CODE_OAUTH_TOKEN}, github ${#GH_TOKEN}"   # token lengths
 claude --version                                                 # the pinned version
 claude -p "hi"                                                   # Claude answers
 gh auth status                                                   # logged in (only with a GitHub token)
+claude mcp list                                                  # github: connected (only with the MCP token)
 curl -s -m 5 https://example.com || echo blocked                 # prints: blocked
 sudo -n true 2>/dev/null || echo "no sudo"                       # prints: no sudo
 ```

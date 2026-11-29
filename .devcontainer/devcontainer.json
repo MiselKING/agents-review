@@ -26,7 +26,8 @@
   // `devcontainer exec`. Nothing is baked into the image or saved on disk.
   "remoteEnv": {
     "CLAUDE_CODE_OAUTH_TOKEN": "${localEnv:CLAUDE_CODE_OAUTH_TOKEN}",
-    "GH_TOKEN": "${localEnv:GH_TOKEN}"
+    "GH_TOKEN": "${localEnv:GH_TOKEN}",
+    "GITHUB_MCP_TOKEN": "${localEnv:GITHUB_MCP_TOKEN}"
   },
   // The firewall goes up before anything is installed, and again on every restart.
   "postCreateCommand": "sudo /usr/local/bin/init-firewall.sh && bash .devcontainer/post-create.sh",

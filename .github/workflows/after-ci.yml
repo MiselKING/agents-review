@@ -244,16 +244,31 @@ jobs:
           # Opus reviews what Sonnet built. A full model ID, so it changes only here.
           # dontAsk: anything that would need approval is denied; reads inside the workspace need none.
           # Deny rules win over the Bash allow rules in main's .claude/settings.json.
+          # --strict-mcp-config: only the action's own MCP servers, none from .mcp.json.
           claude_args: |
+            --strict-mcp-config
             --model claude-opus-5-5
             --max-turns 40
             --permission-mode dontAsk
             --disallowedTools "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**)"
             --json-schema '{"type":"object","required":["summary","comments"],"properties":{"summary":{"type":"string"},"comments":{"type":"array","items":{"type":"object","required":["path","line","body"],"properties":{"path":{"type":"string"},"line":{"type":"integer","minimum":1},"body":{"type":"string"}}}}}}'
+      # GitHub drops a job output that contains a masked value ("Skip output 'review' since it may contain secret").
+      # The review is public once posted; printed here, the log shows the part that matched as ***.
+      - name: Print the review
+        if: ${{ steps.claude.outcome == 'success' }}
+        timeout-minutes: 2
+        env:
+          REVIEW: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          # The review quotes text other people wrote, so no line of it may run as a workflow command.
+          stop=$(openssl rand -hex 16)
+          echo "::stop-commands::$stop"
+          printf '%s\n' "$REVIEW" | jq . || printf '%s\n' "$REVIEW"
+          echo "::$stop::"
   # Its own job, so the token that can write never shares a runner with Claude or the PR's code.
   post-review:
     needs: [pr, claude-review]
-    if: ${{ needs.claude-review.outputs.review != '' }}
+    if: ${{ needs.claude-review.result == 'success' && needs.claude-review.outputs.stale != 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -267,12 +282,21 @@ jobs:
           PR: ${{ needs.pr.outputs.number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           REVIEW: ${{ needs.claude-review.outputs.review }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # A push during Claude's review is a commit it didn't read; that commit gets its own review after its CI.
           # Assigned first, so a failed lookup fails the step instead of looking like a moved head.
           head=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
           if [ "$head" != "$HEAD_SHA" ]; then
             echo "::notice::The PR moved past $HEAD_SHA during the review, so the review isn't posted."
+            exit 0
+          fi
+          if [ -z "$REVIEW" ]; then
+            echo "::warning::Claude's review output was dropped; the claude-review job log has it under \"Print the review\"."
+            jq -n --arg sha "$HEAD_SHA" --arg run "$RUN_URL" '{commit_id: $sha, event: "COMMENT",
+              body: "Claude reviewed this commit, but GitHub dropped the review because it may contain a secret. The [run log](\($run)) shows it under \"Print the review\", with the matching part as `***`."}' \
+              > "$RUNNER_TEMP/dropped.json"
+            gh api --method POST "repos/$REPO/pulls/$PR/reviews" --input "$RUNNER_TEMP/dropped.json" > /dev/null
             exit 0
           fi
           printf '%s' "$REVIEW" | jq --arg sha "$HEAD_SHA" \
