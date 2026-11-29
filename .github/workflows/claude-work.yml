@@ -429,7 +429,9 @@ jobs:
           # Opus plans and Sonnet builds. Full model IDs, so they change only here.
           # acceptEdits: edits inside the checkout. dontAsk for a plan: it may only read. Both deny every
           # command (deny wins over the Bash allow rules in .claude/settings.json), the web tools, and .git.
+          # --strict-mcp-config: only the action's own MCP servers, none from .mcp.json.
           claude_args: |
+            --strict-mcp-config
             --model ${{ inputs.mode == 'plan' && 'claude-opus-5-5' || 'claude-sonnet-5-5' }}
             --max-turns ${{ inputs.mode == 'plan' && '30' || '60' }}
             --permission-mode ${{ inputs.mode == 'plan' && 'dontAsk' || 'acceptEdits' }}

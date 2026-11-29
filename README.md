@@ -74,7 +74,16 @@ Flow: issue → agent builds on a branch → draft PR → CI → AI review → m
 ![An issue labelled agent goes to an agent that builds on a CI runner and opens a draft PR. CI checks run; red CI goes back to a fix agent, green goes to AI review by Claude and CodeRabbit, then my review, then merge. Requested changes go back to the agent.](docs/agent_pr_loop.png)
 - Agents: Claude Code (main, local + Claude Code Action in GitHub), Copilot cloud agent (optional comparison, one month of Copilot Pro)
 - Reviewers: Claude, CodeRabbit, Copilot code review (about 5 PRs)
-- Agent config: AGENTS.md (rules for every agent), CLAUDE.md (`@AGENTS.md`), `.claude/settings.json` (Claude permissions: what's blocked and what needs approval), REVIEW.md, skills (`fix-bug` writes a failing test before the fix), hooks in `.claude/hooks/`, off in GitHub Actions runs (test files locked while `fix-bug` fixes the code, format and lint after each edit, lint and typecheck before Claude finishes), git hooks in `.githooks/` for every agent and person (no commit or push on `main`; `pnpm install` turns them on), `.mcp.json`, dev container with a default-deny firewall, where agents can't edit agent config. For all agents, GitHub rulesets on `main` and CI checks are what enforce the rules. Details in the plan.
+- Agent config: AGENTS.md (rules for every agent), CLAUDE.md (`@AGENTS.md`), `.claude/settings.json` (Claude permissions: what's blocked and what needs approval), REVIEW.md, skills (below), hooks in `.claude/hooks/`, off in GitHub Actions runs (test files locked while `fix-bug` fixes the code, format and lint after each edit, lint and typecheck before Claude finishes), git hooks in `.githooks/` for every agent and person (no commit or push on `main`; `pnpm install` turns them on), `.mcp.json` (GitHub's MCP server, read-only, [below](#github-mcp-server-optional)), dev container with a default-deny firewall, where agents can't edit agent config. For all agents, GitHub rulesets on `main` and CI checks are what enforce the rules. Details in the plan.
+- Skills in `.claude/skills/`: Claude uses one when the task fits, or you type `/<name>`
+  - `fix-bug`: fixes a bug test-first
+    - writes a test that reproduces the bug and shows it failing
+    - locks test files (`.test-lock`), so Claude fixes the code, not the test
+    - fixes the code until the test and `pnpm test` pass, then removes the lock
+    - in GitHub Actions runs there are no commands or hooks, so it only writes the test first
+  - `write-tests`: picks unit, database or e2e, names a test to copy, and gives the command for one file
+  - `add-graphql-field`: the order of steps for a GraphQL change: schema, codegen, resolvers, tests, web queries
+  - `write-issue`: turns short notes into an issue that matches the forms. Only when you type `/write-issue`
 - Writing issues: the issue forms on GitHub, or `/write-issue` in Claude Code with short notes (format in `.claude/skills/write-issue/SKILL.md`)
 - Side flows:
   - Renovate dependency PRs
@@ -82,6 +91,14 @@ Flow: issue → agent builds on a branch → draft PR → CI → AI review → m
   - Visual change requests
 - Measurement: 12 fixed tasks, run with a bare setup (Phase 4) and the full setup (Phase 7), 2 runs each
 - All tools free on a public repo. The only paid extra is the optional Copilot comparison: one month of Copilot Pro ($10).
+
+### GitHub MCP server (optional)
+Lets Claude Code read issues, PRs and CI logs. `.mcp.json` sets it to read-only. Lockdown mode is off: it hid CodeRabbit's reviews and failed on PRs with Claude's inline review comments. The Claude runs in GitHub Actions don't load it.
+1. Create a fine-grained token: github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens. Repository access: only `agents-review`. Permissions, all Read-only: Actions, Contents, Issues, Pull requests. Set an expiry date.
+2. Set it as `GITHUB_MCP_TOKEN` in your environment, not in `.env`. Windows: `setx GITHUB_MCP_TOKEN "<token>"`, then restart VS Code. Dev container: see [.devcontainer/README.md](.devcontainer/README.md#start).
+3. Start Claude Code, approve the `github` server when asked, and check `/mcp`.
+
+Without the token, Claude Code works as before; `/mcp` shows `github` as failed.
 
 ### GitHub setup for the agent workflows
 Not needed to run the app; this is what the workflows in GitHub rely on (details in the [plan](docs/_project-plan.md)):
