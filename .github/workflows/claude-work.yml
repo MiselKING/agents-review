@@ -400,7 +400,7 @@ jobs:
       # holds no secrets.
       - id: claude
         if: ${{ steps.target.outputs.skip == '' && steps.context.outputs.skip == '' }}
-        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
         timeout-minutes: 35
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -504,7 +504,7 @@ jobs:
           printf '%s' "$PATCH" | base64 -d | gunzip > "$RUNNER_TEMP/claude.patch"
           git apply --index "$RUNNER_TEMP/claude.patch"
       - id: install
-        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         timeout-minutes: 5
         continue-on-error: true
         with:

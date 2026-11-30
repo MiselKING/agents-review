@@ -1,6 +1,6 @@
 # Same Ubuntu as CI (ubuntu-26.04). Pinned by the multi-arch index digest (amd64 + arm64),
 # so Apple Silicon runs it natively.
-FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04@sha256:b1e3b08610ae0b2599f57c3a492eebc93d1d26dbaefb4a0bad0caa7149e4ec95
+FROM mcr.microsoft.com/devcontainers/base:ubuntu26.04@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742
 
 # Tools for the firewall script.
 RUN apt-get update \
