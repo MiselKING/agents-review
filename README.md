@@ -86,7 +86,11 @@ Flow: issue → agent builds on a branch → draft PR → CI → AI review → m
   - `write-issue`: turns short notes into an issue that matches the forms. Only when you type `/write-issue`
 - Writing issues: the issue forms on GitHub, or `/write-issue` in Claude Code with short notes (format in `.claude/skills/write-issue/SKILL.md`)
 - Side flows:
-  - Renovate dependency PRs
+  - Renovate dependency PRs, weekly
+    - Approve and merge one once CI passes, or close it to skip that update.
+    - After a merge, Renovate rebases its other PRs itself. Don't resolve their conflicts by hand or push to their branches: Renovate stops rebasing a branch someone else changed.
+    - `renovate/stability-days` can stay pending; it isn't a required check.
+    - New versions wait 3 days, indirect ones too: `minimumReleaseAge` in `renovate.json` and in `pnpm-workspace.yaml`.
   - Dependabot alerts + CodeQL in project settings
   - Visual change requests
 - Measurement: 12 fixed tasks, run with a bare setup (Phase 4) and the full setup (Phase 7), 2 runs each
