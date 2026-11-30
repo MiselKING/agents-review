@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { getFailedCiLog, parseRemote, trimJobLog, type CiLogDeps } from './ci-log.ts';
 
-const fixture = readFileSync(new URL('fixtures/failed-db-tests.log', import.meta.url), 'utf8');
+const fixture = readFileSync(new URL('fixtures/failed-db-tests.txt', import.meta.url), 'utf8');
 
 const at = (n: number) => `2026-01-01T00:00:${String(n).padStart(2, '0')}.0000000Z`;
 /** A job log with a timestamp on every line, as GitHub serves it. */
