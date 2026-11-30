@@ -286,8 +286,8 @@ Four of the six product features. The other two, member table and run history pa
 
 **Phase 6: Tools and visual checks**
 
-- [ ] **You:** create a fine-grained GitHub token for this repo only. **Agent:** add the GitHub MCP server to `.mcp.json` with limited toolsets.
-- [ ] **Agent:** custom MCP server in `tools/mcp-dev` (add `tools/*` to `pnpm-workspace.yaml`) with `get_failed_ci_log` and `get_sync_run`. Optional: connect Sentry's MCP server.
+- ✅ **You:** create a fine-grained GitHub token for this repo only. **Agent:** add the GitHub MCP server to `.mcp.json` with limited toolsets.
+- ✅ **Agent:** custom MCP server in `tools/mcp-dev` (add `tools/*` to `pnpm-workspace.yaml`) with `get_failed_ci_log` and `get_sync_run`. Optional: connect Sentry's MCP server.
 - [ ] **Agent:** `screenshot-ui` skill with Playwright, then the visual-change flow end to end.
 
 **Phase 7: Measure**

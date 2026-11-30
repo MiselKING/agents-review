@@ -94,7 +94,7 @@ echo "claude ${#CLAUDE_CODE_OAUTH_TOKEN}, github ${#GH_TOKEN}"   # token lengths
 claude --version                                                 # the pinned version
 claude -p "hi"                                                   # Claude answers
 gh auth status                                                   # logged in (only with a GitHub token)
-claude mcp list                                                  # github: connected (only with the MCP token)
+claude mcp list                                                  # github and mcp-dev listed ("Pending approval"; -p runs load them anyway)
 curl -s -m 5 https://example.com || echo blocked                 # prints: blocked
 sudo -n true 2>/dev/null || echo "no sudo"                       # prints: no sudo
 ```
