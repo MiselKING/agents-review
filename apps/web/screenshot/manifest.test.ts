@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildComment, buildManifest, differingPages, revisionsOf } from './manifest.ts';
+import {
+  buildComment,
+  buildManifest,
+  differingPages,
+  revisionsOf,
+  staleImages,
+} from './manifest.ts';
 
 const revisions = {
   base: { ref: 'main', commit: 'abc1234def' },
@@ -124,6 +130,49 @@ No visible change: Run history.
 });
 
 const image = (bytes: number[]) => Uint8Array.from(bytes);
+
+const sorted = (names: string[]) => names.toSorted();
+
+describe('staleImages', () => {
+  const folder = [
+    'members.before.png',
+    'members.after.png',
+    'run-history.before.png',
+    'run-history.after.png',
+    'audience-list.repeat.png',
+    'manifest.json',
+    'comment.md',
+  ];
+
+  it('keeps other pages\' "before" images from the same base commit', () => {
+    expect(
+      sorted(staleImages(folder, { pages: ['members'], sides: ['before'], baseChanged: false })),
+    ).toEqual(['members.before.png']);
+  });
+
+  it('drops every "before" image when the base commit changed', () => {
+    expect(
+      sorted(staleImages(folder, { pages: ['members'], sides: ['before'], baseChanged: true })),
+    ).toEqual(['members.before.png', 'run-history.before.png']);
+  });
+
+  it('drops every older "after" and "repeat" image when capturing "after"', () => {
+    expect(
+      sorted(staleImages(folder, { pages: ['members'], sides: ['after'], baseChanged: false })),
+    ).toEqual(['audience-list.repeat.png', 'members.after.png', 'run-history.after.png']);
+  });
+
+  it('keeps "before" images for a later --after-only run, and never touches other files', () => {
+    const stale = staleImages(folder, {
+      pages: ['members', 'run-history'],
+      sides: ['after'],
+      baseChanged: true,
+    });
+    expect(stale.filter((file) => file.endsWith('.before.png'))).toEqual([]);
+    expect(stale).not.toContain('manifest.json');
+    expect(stale).not.toContain('comment.md');
+  });
+});
 
 describe('differingPages', () => {
   it('lists pages whose two captures differ or are missing', () => {

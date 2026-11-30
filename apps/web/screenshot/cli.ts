@@ -13,6 +13,7 @@ import {
   differingPages,
   type Revisions,
   revisionsOf,
+  staleImages,
 } from './manifest.ts';
 import { webModuleGraph } from './module-graph.ts';
 import {
@@ -102,7 +103,7 @@ function prepareBase(commit: string): void {
   });
   if (install.status !== 0) {
     throw new Error(
-      'Installing packages for "before" failed. Capture "before" first with --before-only, then edit and run --after-only.',
+      'Installing packages for "before" failed; see the pnpm output above. Fix that and run again, or run --after-only to capture without "before" images.',
     );
   }
 }
@@ -182,13 +183,14 @@ async function run(options: Options): Promise<number> {
     return 0;
   }
 
-  await Promise.all(
-    selection.pages.flatMap((page) =>
-      options.sides.map((side) => rm(join(outDir, fileName(page, side)), { force: true })),
-    ),
-  );
-
   const captureBefore = options.sides.includes('before');
+  const stale = staleImages(await readdir(outDir), {
+    pages: selection.pages,
+    sides: options.sides,
+    baseChanged: captureBefore && revisions.base?.commit !== commit(),
+  });
+  await Promise.all(stale.map((file) => rm(join(outDir, file), { force: true })));
+
   if (captureBefore) {
     prepareBase(commit());
     revisions.base = { ref: baseRef, commit: commit() };

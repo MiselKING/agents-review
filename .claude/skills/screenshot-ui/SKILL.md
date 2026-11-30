@@ -31,9 +31,11 @@ Needs Postgres up and seeded (`docker compose up -d`; `pnpm db:migrate && pnpm d
 pnpm screenshot
 ```
 
-Pass `--pages <ids>` only when the user names pages, and `--base <ref>` only when the user asks for another base. Both ask the user first: "before" runs the base's code. If the code isn't changed yet, run `--before-only` first, then `--after-only` after the change. Do the same if installing packages for "before" fails.
+Pass `--pages <ids>` only when the user names pages, and `--base <ref>` only when the user asks for another base. Both ask the user first: "before" runs the base's code. If the code isn't changed yet, run `--before-only` first, then `--after-only` after the change.
 
-A new page needs an entry in `apps/web/screenshot/pages.ts` (its test fails otherwise). It has no "before".
+If installing packages for "before" fails, `--before-only` fails the same way. Fix the install error that pnpm prints, or run `--after-only` and tell the user there are no "before" images.
+
+A new page needs an entry in `apps/web/screenshot/pages.ts` (its test fails otherwise). When its component file isn't in the base, the command skips its "before" and the manifest shows only "after". A new route that reuses an existing component isn't detected: capture it with `--after-only --pages <id>`.
 
 If a page can't be captured, read the Playwright error above the summary. It usually means the page shows an error or never stops loading, which is a finding in itself.
 

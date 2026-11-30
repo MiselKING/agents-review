@@ -1,4 +1,4 @@
-import { fileName } from './options.ts';
+import { fileName, type Side } from './options.ts';
 import { pageById, type PageId } from './pages.ts';
 
 // `repeat` images only check the capture itself, so the manifest leaves them out.
@@ -58,6 +58,25 @@ export function revisionsOf(manifest: unknown): Revisions {
     }
   }
   return revisions;
+}
+
+/**
+ * The images to delete before a run: the ones it captures again, and older images that would
+ * otherwise be listed under a revision they weren't taken from. "Before" images from the same
+ * base commit are kept, so `--before-only` and a later `--after-only` still pair up. An older
+ * "after" image can't be told apart, since any uncommitted edit changes it.
+ */
+export function staleImages(
+  existing: Iterable<string>,
+  run: { pages: readonly PageId[]; sides: readonly Side[]; baseChanged: boolean },
+): string[] {
+  const stale = new Set(run.pages.flatMap((id) => run.sides.map((side) => fileName(id, side))));
+  for (const file of existing) {
+    const side = /\.(before|after|repeat)\.png$/.exec(file)?.[1];
+    if (side === 'before' && run.sides.includes('before') && run.baseChanged) stale.add(file);
+    if ((side === 'after' || side === 'repeat') && run.sides.includes('after')) stale.add(file);
+  }
+  return [...stale];
 }
 
 /** Pages worth showing in the PR comment: they look different, or lack a before or after image. */

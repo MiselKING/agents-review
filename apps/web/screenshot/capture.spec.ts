@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -21,7 +22,15 @@ for (const id of settings.pages) {
   test(id, async ({ page }, testInfo) => {
     const side = testInfo.project.name;
     if (!isSide(side)) throw new Error(`Unknown project: ${side}`);
-    const png = await capturePage(page, pageById(id), fixtureFromEnv());
+    const target = pageById(id);
+    // A page the change adds has nothing to capture in the base; the manifest shows no "before".
+    test.skip(
+      side === 'before' &&
+        settings.before !== undefined &&
+        !existsSync(join(settings.before.dir, 'apps', 'web', target.component)),
+      `New page: ${target.component} isn't in the base commit.`,
+    );
+    const png = await capturePage(page, target, fixtureFromEnv());
     await writeFile(join(settings.outDir, fileName(id, side)), png);
   });
 }

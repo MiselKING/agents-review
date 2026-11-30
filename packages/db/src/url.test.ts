@@ -49,6 +49,23 @@ describe('findNonLocalDatabase', () => {
     expect(message).not.toContain('s3cret');
   });
 
+  it('refuses more than one host parameter, since pg connects to the last one', () => {
+    const message = findNonLocalDatabase(
+      'postgres://user:s3cret@localhost/agents_review?host=localhost&host=db.example.com',
+      noEnv,
+    );
+    expect(message).toMatch(/more than one host parameter/);
+  });
+
+  it("refuses a URL it can't read, without repeating it", () => {
+    const message = findNonLocalDatabase(
+      'postgres://user:s3cret@/agents_review?host=/var/run/postgresql',
+      noEnv,
+    );
+    expect(message).toMatch(/isn't a URL this check can read/);
+    expect(message).not.toContain('s3cret');
+  });
+
   it('uses PGHOST when the URL has no host, as pg does', () => {
     const noHost = 'postgres:///agents_review';
     expect(findNonLocalDatabase(noHost, { PGHOST: 'db.example.com' })).toMatch(/db\.example\.com/);
