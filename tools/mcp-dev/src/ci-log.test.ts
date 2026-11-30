@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { getFailedCiLog, parseRemote, trimJobLog, type CiLogDeps } from './ci-log.ts';
 
+// A real job log, trimmed, without its color codes: gh refuses to show a diff with terminal escapes.
 const fixture = readFileSync(new URL('fixtures/failed-db-tests.txt', import.meta.url), 'utf8');
 
 const at = (n: number) => `2026-01-01T00:00:${String(n).padStart(2, '0')}.0000000Z`;
@@ -11,7 +12,7 @@ const at = (n: number) => `2026-01-01T00:00:${String(n).padStart(2, '0')}.000000
 const log = (...lines: string[]) => lines.map((line, n) => `${at(n)} ${line}`).join('\n');
 
 describe('trimJobLog', () => {
-  it('keeps the failed step and its errors, without setup, cleanup, timestamps or colors', () => {
+  it('keeps the failed step and its errors, without setup, cleanup or timestamps', () => {
     const out = trimJobLog(fixture);
     expect(out.startsWith('Run pnpm test:db\n')).toBe(true);
     expect(out).toContain('##[error]AssertionError: expected');
@@ -20,7 +21,19 @@ describe('trimJobLog', () => {
     expect(out).toContain('##[error]Process completed with exit code 1.');
     expect(out).not.toMatch(/Runner Image|actions\/checkout|Post job cleanup|orphan processes/);
     expect(out).not.toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/m);
-    expect(out).not.toContain('\u001b[');
+  });
+
+  it('removes terminal color codes, as GitHub serves them', () => {
+    const esc = String.fromCharCode(27);
+    const colored = log(
+      '##[group]Run pnpm test:db',
+      `${esc}[36;1mpnpm test:db${esc}[0m`,
+      `${esc}[31m${esc}[1mFAIL${esc}[22m${esc}[39m src/a.test.ts`,
+      '##[error]boom',
+    );
+    expect(trimJobLog(colored)).toBe(
+      'Run pnpm test:db\npnpm test:db\nFAIL src/a.test.ts\n##[error]boom',
+    );
   });
 
   it('shows `before` lines before an error, never crossing into the step before', () => {

@@ -39,63 +39,63 @@
 2026-11-24T15:26:01.1193535Z   ssh-strict: true
 2026-11-24T15:26:01.1194019Z   ssh-user: git
 2026-11-24T15:26:23.2988235Z ##[group]Run pnpm test:db
-2026-11-24T15:26:23.2988548Z [36;1mpnpm test:db[0m
+2026-11-24T15:26:23.2988548Z pnpm test:db
 2026-11-24T15:26:23.3008488Z shell: /usr/bin/bash -e {0}
 2026-11-24T15:26:23.3008769Z env:
 2026-11-24T15:26:23.3008987Z   PNPM_HOME: /home/runner/setup-pnpm
 2026-11-24T15:26:23.3009278Z   PNPM_CONFIG_GLOBAL_SHIMS: {"node":false}
 2026-11-24T15:26:23.3009561Z ##[endgroup]
 2026-11-24T15:26:23.3191301Z $ pnpm --recursive --workspace-concurrency=1 run test:db
-2026-11-24T15:26:41.3977916Z   [35merrorCount:[0m 0
-2026-11-24T15:26:41.3978182Z   [35mdurationMs:[0m 2
+2026-11-24T15:26:41.3977916Z   errorCount: 0
+2026-11-24T15:26:41.3978182Z   durationMs: 2
 2026-11-24T15:26:41.3978321Z 
-2026-11-24T15:26:41.3996360Z [90mstdout[2m | src/sync-runs.db.test.ts[2m > [22m[2msyncRuns and syncRun[2m > [22m[2mreturns null for unknown run abc
-2026-11-24T15:26:41.3997813Z [22m[39m[90m2026-11-24T15:26:41.399Z[0m [32mINF[0m [1mRequest processed[0m 
-2026-11-24T15:26:41.3998742Z   [35mrequestId:[0m "ffd23886-f2cd-441b-b287-e22662d328b6"
-2026-11-24T15:26:41.3999386Z   [35mmethod:[0m "POST"
-2026-11-24T15:26:41.3999715Z   [35mpath:[0m "/graphql"
-2026-11-24T15:26:41.4000027Z   [35moperationType:[0m "query"
-2026-11-24T15:26:41.4000355Z   [35mstatus:[0m 200
-2026-11-24T15:26:41.4000623Z   [35merrorCount:[0m 0
-2026-11-24T15:26:41.4000910Z   [35mdurationMs:[0m 1
+2026-11-24T15:26:41.3996360Z stdout | src/sync-runs.db.test.ts > syncRuns and syncRun > returns null for unknown run abc
+2026-11-24T15:26:41.3997813Z 2026-11-24T15:26:41.399Z INF Request processed 
+2026-11-24T15:26:41.3998742Z   requestId: "ffd23886-f2cd-441b-b287-e22662d328b6"
+2026-11-24T15:26:41.3999386Z   method: "POST"
+2026-11-24T15:26:41.3999715Z   path: "/graphql"
+2026-11-24T15:26:41.4000027Z   operationType: "query"
+2026-11-24T15:26:41.4000355Z   status: 200
+2026-11-24T15:26:41.4000623Z   errorCount: 0
+2026-11-24T15:26:41.4000910Z   durationMs: 1
 2026-11-24T15:26:41.4001076Z 
-2026-11-24T15:26:41.4024496Z  [32m✓[39m src/sync-runs.db.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 192[2mms[22m[39m
+2026-11-24T15:26:41.4024496Z  ✓ src/sync-runs.db.test.ts (14 tests) 192ms
 2026-11-24T15:26:41.4063942Z 
-2026-11-24T15:26:41.4064784Z [31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+2026-11-24T15:26:41.4064784Z ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
 2026-11-24T15:26:41.4065279Z 
-2026-11-24T15:26:41.4069871Z [41m[1m FAIL [22m[49m src/audiences.db.test.ts[2m > [22mcreating and loading[2m > [22mreturns the new audience, lists it and loads it by id
-2026-11-24T15:26:41.4074662Z [31m[1mAssertionError[22m: expected { id: '24', …(5) } to deeply equal { id: '24', …(5) }[39m
+2026-11-24T15:26:41.4069871Z  FAIL  src/audiences.db.test.ts > creating and loading > returns the new audience, lists it and loads it by id
+2026-11-24T15:26:41.4074662Z AssertionError: expected { id: '24', …(5) } to deeply equal { id: '24', …(5) }
 2026-11-24T15:26:41.4075253Z 
-2026-11-24T15:26:41.4075605Z [32m- Expected[39m
-2026-11-24T15:26:41.4076081Z [31m+ Received[39m
+2026-11-24T15:26:41.4075605Z - Expected
+2026-11-24T15:26:41.4076081Z + Received
 2026-11-24T15:26:41.4076355Z 
-2026-11-24T15:26:41.4076860Z [33m@@ -28,9 +28,9 @@[39m
-2026-11-24T15:26:41.4077248Z [2m      ],[22m
-2026-11-24T15:26:41.4077995Z [2m      "match": "ANY",[22m
-2026-11-24T15:26:41.4078486Z [2m      "version": 1,[22m
-2026-11-24T15:26:41.4078911Z [2m    },[22m
-2026-11-24T15:26:41.4079337Z [2m    "id": "24",[22m
-2026-11-24T15:26:41.4079825Z [32m-   "memberCount": 8703,[39m
-2026-11-24T15:26:41.4080338Z [31m+   "memberCount": 8704,[39m
-2026-11-24T15:26:41.4080945Z [2m    "name": "API test create 1795534000088-0.19410608526897422",[22m
-2026-11-24T15:26:41.4081681Z [2m    "updatedAt": "2026-11-24T15:26:40.133Z",[22m
-2026-11-24T15:26:41.4082215Z [2m  }[22m
+2026-11-24T15:26:41.4076860Z @@ -28,9 +28,9 @@
+2026-11-24T15:26:41.4077248Z       ],
+2026-11-24T15:26:41.4077995Z       "match": "ANY",
+2026-11-24T15:26:41.4078486Z       "version": 1,
+2026-11-24T15:26:41.4078911Z     },
+2026-11-24T15:26:41.4079337Z     "id": "24",
+2026-11-24T15:26:41.4079825Z -   "memberCount": 8703,
+2026-11-24T15:26:41.4080338Z +   "memberCount": 8704,
+2026-11-24T15:26:41.4080945Z     "name": "API test create 1795534000088-0.19410608526897422",
+2026-11-24T15:26:41.4081681Z     "updatedAt": "2026-11-24T15:26:40.133Z",
+2026-11-24T15:26:41.4082215Z   }
 2026-11-24T15:26:41.4082424Z 
-2026-11-24T15:26:41.4082799Z [36m [2m❯[22m src/audiences.db.test.ts:[2m119:61[22m[39m
-2026-11-24T15:26:41.4168877Z     [90m117|[39m     [35mconst[39m list [33m=[39m [34mat[39m([35mawait[39m [34mgql[39m([33mLIST[39m)[33m,[39m [32m'data'[39m[33m,[39m [32m'audiences'[39m)[33m;[39m
+2026-11-24T15:26:41.4082799Z  ❯ src/audiences.db.test.ts:119:61
+2026-11-24T15:26:41.4168877Z     117|     const list = at(await gql(LIST), 'data', 'audiences');
 2026-11-24T15:26:41.4169887Z 
-2026-11-24T15:26:41.4170807Z     [90m118|[39m     [34mexpect[39m(list)[33m.[39m[34mtoEqual[39m(expect[33m.[39m[34marrayContaining[39m([{ id }]))[33m;[39m
-2026-11-24T15:26:41.4172011Z     [90m119|[39m     expect(at(await gql(LOAD, { id }), 'data', 'audience')).toEqual(cr…
-2026-11-24T15:26:41.4172905Z     [90m   |[39m                                                             [31m^[39m
-2026-11-24T15:26:41.4173527Z     [90m120|[39m   })[33m;[39m
-2026-11-24T15:26:41.4173994Z     [90m121|[39m
+2026-11-24T15:26:41.4170807Z     118|     expect(list).toEqual(expect.arrayContaining([{ id }]));
+2026-11-24T15:26:41.4172011Z     119|     expect(at(await gql(LOAD, { id }), 'data', 'audience')).toEqual(cr…
+2026-11-24T15:26:41.4172905Z        |                                                             ^
+2026-11-24T15:26:41.4173527Z     120|   });
+2026-11-24T15:26:41.4173994Z     121|
 2026-11-24T15:26:41.4174205Z 
-2026-11-24T15:26:41.4174552Z [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+2026-11-24T15:26:41.4174552Z ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
 2026-11-24T15:26:41.4174893Z 
-2026-11-24T15:26:41.4175422Z [2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
-2026-11-24T15:26:41.4176704Z [2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m46 passed[39m[22m[90m (47)[39m
-2026-11-24T15:26:41.4177509Z [2m   Start at [22m 15:26:39
-2026-11-24T15:26:41.4180132Z [2m   Duration [22m 2.20s[2m (import 63%, tests 29%, transform 8%)[22m
+2026-11-24T15:26:41.4175422Z  Test Files  1 failed | 1 passed (2)
+2026-11-24T15:26:41.4176704Z       Tests  1 failed | 46 passed (47)
+2026-11-24T15:26:41.4177509Z    Start at  15:26:39
+2026-11-24T15:26:41.4180132Z    Duration  2.20s (import 63%, tests 29%, transform 8%)
 2026-11-24T15:26:41.4191229Z 
 2026-11-24T15:26:41.4204395Z 
 2026-11-24T15:26:41.4236276Z ##[error]AssertionError: expected { id: '24', …(5) } to deeply equal { id: '24', …(5) }
