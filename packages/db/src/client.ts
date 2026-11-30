@@ -6,7 +6,7 @@ import { Pool, type PoolConfig } from 'pg';
 
 import * as schema from './schema.ts';
 
-export { describeDatabaseUrl } from './url.ts';
+export { describeDatabaseUrl, findNonLocalDatabase } from './url.ts';
 
 /** Creates a Drizzle client on a pg pool. Call `pool.end()` when done. */
 export function createDb(
