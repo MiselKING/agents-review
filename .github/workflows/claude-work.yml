@@ -433,7 +433,7 @@ jobs:
           claude_args: |
             --strict-mcp-config
             --model ${{ inputs.mode == 'plan' && 'claude-opus-5-5' || 'claude-sonnet-5-5' }}
-            --max-turns ${{ inputs.mode == 'plan' && '30' || '60' }}
+            --max-turns ${{ inputs.mode == 'plan' && '60' || '120' }}
             --permission-mode ${{ inputs.mode == 'plan' && 'dontAsk' || 'acceptEdits' }}
             --disallowedTools "${{ inputs.mode == 'plan' && 'Edit,Write,NotebookEdit,' || '' }}Bash,WebFetch,WebSearch,Read(./.git/**),Read(//proc/**),Edit(./.git/**),Edit(./claude-context/**)"
             --json-schema '{"type":"object","required":["reply","commit_message"],"properties":{"reply":{"type":"string"},"commit_message":{"type":"string"}}}'
