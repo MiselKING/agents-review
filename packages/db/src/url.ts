@@ -5,16 +5,27 @@ export function describeDatabaseUrl(databaseUrl: string): string {
 }
 
 // `postgres` is the database service's name in CI and in the dev container.
-const LOCAL_HOSTS = new Set(['', 'localhost', '127.0.0.1', '[::1]', 'postgres']);
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'postgres']);
+
+/** The host pg connects to: a `host` query parameter wins, then the URL's host, then PGHOST. */
+function hostOf(databaseUrl: string, env: Record<string, string | undefined>): string {
+  const url = new URL(databaseUrl);
+  const hostname = decodeURIComponent(url.hostname).replace(/^\[(.+)\]$/, '$1');
+  return url.searchParams.get('host') || hostname || env.PGHOST || 'localhost';
+}
 
 /**
  * Error message when DATABASE_URL points anywhere but a local database, or undefined when it's
  * local. For tools that write test data, such as the e2e tests and `pnpm screenshot`.
  */
-export function findNonLocalDatabase(databaseUrl: string): string | undefined {
-  const { hostname } = new URL(databaseUrl);
-  if (LOCAL_HOSTS.has(hostname.toLowerCase())) return undefined;
-  return `DATABASE_URL points to ${hostname}. This writes test data, so it only runs against a local database (localhost or the postgres service).`;
+export function findNonLocalDatabase(
+  databaseUrl: string,
+  env: Record<string, string | undefined> = process.env,
+): string | undefined {
+  const host = hostOf(databaseUrl, env);
+  // A path is a Unix socket, which is always on this machine.
+  if (host.startsWith('/') || LOCAL_HOSTS.has(host.toLowerCase())) return undefined;
+  return `DATABASE_URL points to ${host}. This writes test data, so it only runs against a local database (localhost or the postgres service).`;
 }
 
 /**

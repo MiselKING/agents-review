@@ -18,6 +18,8 @@ describe('describeDatabaseUrl', () => {
 });
 
 describe('findNonLocalDatabase', () => {
+  const noEnv = {};
+
   it.each([
     'postgres://user:s3cret@localhost:5433/agents_review',
     'postgres://user:s3cret@LOCALHOST/agents_review',
@@ -25,18 +27,32 @@ describe('findNonLocalDatabase', () => {
     'postgres://user:s3cret@[::1]:5432/agents_review',
     'postgres://user:s3cret@postgres:5432/agents_review',
     'postgres:///agents_review?host=/var/run/postgresql',
+    'postgres://user:s3cret@%2Fvar%2Frun%2Fpostgresql/agents_review',
+    'postgres://user:s3cret@db.example.com/agents_review?host=localhost',
+    // No host anywhere: pg connects to localhost.
+    'postgres:///agents_review',
   ])('allows the local database %s', (databaseUrl) => {
-    expect(findNonLocalDatabase(databaseUrl)).toBeUndefined();
+    expect(findNonLocalDatabase(databaseUrl, noEnv)).toBeUndefined();
   });
 
   it.each([
-    'postgres://user:s3cret@db.example.com:5432/agents_review',
-    'postgres://user:s3cret@10.0.0.5:5432/agents_review',
-    'postgres://user:s3cret@localhost.example.com/agents_review',
-  ])('refuses %s, without showing the credentials', (databaseUrl) => {
-    const message = findNonLocalDatabase(databaseUrl);
+    ['postgres://user:s3cret@db.example.com:5432/agents_review', 'db.example.com'],
+    ['postgres://user:s3cret@10.0.0.5:5432/agents_review', '10.0.0.5'],
+    ['postgres://user:s3cret@localhost.example.com/agents_review', 'localhost.example.com'],
+    // pg takes the host from the query string over the one in the URL.
+    ['postgres://user:s3cret@localhost/agents_review?host=db.example.com', 'db.example.com'],
+    ['postgres:///agents_review?host=db.example.com', 'db.example.com'],
+  ])('refuses %s, naming the host without the credentials', (databaseUrl, host) => {
+    const message = findNonLocalDatabase(databaseUrl, noEnv);
     expect(message).toMatch(/only runs against a local database/);
+    expect(message).toContain(`points to ${host}.`);
     expect(message).not.toContain('s3cret');
+  });
+
+  it('uses PGHOST when the URL has no host, as pg does', () => {
+    const noHost = 'postgres:///agents_review';
+    expect(findNonLocalDatabase(noHost, { PGHOST: 'db.example.com' })).toMatch(/db\.example\.com/);
+    expect(findNonLocalDatabase(noHost, { PGHOST: 'localhost' })).toBeUndefined();
   });
 });
 

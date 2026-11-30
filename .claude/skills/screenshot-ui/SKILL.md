@@ -2,7 +2,7 @@
 name: screenshot-ui
 description: Take before/after screenshots of the web app's pages that a change affects, look at the ones that changed, check an issue's acceptance criteria against them, and attach them to the PR. Use after a change in apps/web that changes how a page looks, when building a visual-change issue, or when asked for screenshots of a UI change.
 argument-hint: "[issue-number] [page ids]"
-allowed-tools: Bash(pnpm screenshot), Bash(pnpm screenshot *)
+allowed-tools: Bash(pnpm screenshot), Bash(pnpm screenshot --before-only), Bash(pnpm screenshot --after-only)
 ---
 
 # Screenshot a UI change
@@ -23,7 +23,7 @@ Each side runs on its own servers and free ports, against the same local databas
 
 The images go to `screenshots/` at the repo root, with `manifest.json` (pages, reasons, which pairs changed) and a PR comment body in `comment.md`. That folder is gitignored: never commit it or `git add -f` it.
 
-Needs Postgres up and seeded (`docker compose up -d`; `pnpm db:migrate && pnpm db:seed` on a new database) and Chromium (if it's missing, run `pnpm test:e2e` once). It only runs against a local database. Every page shows an extra audience, `[screenshot] Customers in Germany`, with two sync runs; the command creates them and removes them afterwards.
+Needs Postgres up and seeded (`docker compose up -d`; `pnpm db:migrate && pnpm db:seed` on a new database) and Chromium (if it's missing, run `pnpm test:e2e` once). It only runs against a local database. Every page shows an extra audience, `[screenshot] Customers in Germany`, with two sync runs; the command creates them and removes them afterwards. It also deletes any other audience whose name starts with `[screenshot] `.
 
 ## 1. Capture
 
@@ -31,7 +31,7 @@ Needs Postgres up and seeded (`docker compose up -d`; `pnpm db:migrate && pnpm d
 pnpm screenshot
 ```
 
-Pass `--pages <ids>` only when the user names pages. If the code isn't changed yet, run `--before-only` first, then `--after-only` after the change. Do the same if installing packages for "before" fails.
+Pass `--pages <ids>` only when the user names pages, and `--base <ref>` only when the user asks for another base. Both ask the user first: "before" runs the base's code. If the code isn't changed yet, run `--before-only` first, then `--after-only` after the change. Do the same if installing packages for "before" fails.
 
 A new page needs an entry in `apps/web/screenshot/pages.ts` (its test fails otherwise). It has no "before".
 

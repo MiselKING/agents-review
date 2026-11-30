@@ -23,7 +23,10 @@ Options:
   --before-only    Capture only "before" (every page, unless --pages), for example before you edit
   --after-only     Capture only "after", for example after a fix
   --repeat         Capture the working tree twice and fail if any page differs
-  --help           Show this help`;
+  --help           Show this help
+
+Every page shows an audience named "[screenshot] Customers in Germany" while it runs. Before and
+after a run, it deletes every audience whose name starts with "[screenshot] ".`;
 
 export class UsageError extends Error {}
 
