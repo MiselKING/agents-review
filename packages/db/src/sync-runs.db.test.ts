@@ -105,7 +105,8 @@ describe('findLatestSyncRun', () => {
         .returning();
       const newest = await runOf(tx, { status: 'queued', day: 2 });
 
-      expect((await findLatestSyncRun(tx))?.id).toBe(newest.id);
+      // At least ours: a run another session commits meanwhile is newer still.
+      expect((await findLatestSyncRun(tx))?.id).toBeGreaterThanOrEqual(newest.id);
       const forAudience = await findLatestSyncRun(tx, { audienceId: older.audienceId });
       expect(forAudience?.id).toBe(again?.id);
       expect(forAudience?.audience.id).toBe(older.audienceId);

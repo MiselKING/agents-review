@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createDb } from './client.ts';
@@ -28,5 +29,28 @@ describe('inReadOnly', () => {
       }),
     );
     expect(codeOf(await write.catch((error: unknown) => error))).toBe(READ_ONLY_VIOLATION);
+  });
+
+  it('sees one snapshot, so a row committed between two queries stays out', async () => {
+    let added: number | undefined;
+    try {
+      const counts = await inReadOnly(db, async (tx) => {
+        const first = await tx.$count(audiences);
+        // Another pool connection, committed at once.
+        const [row] = await db
+          .insert(audiences)
+          .values({
+            name: 'Read-only snapshot test',
+            definition: { version: 1, match: 'all', conditions: [] },
+          })
+          .returning({ id: audiences.id });
+        added = row?.id;
+        return [first, await tx.$count(audiences)];
+      });
+      expect(added).toBeDefined();
+      expect(counts[1]).toBe(counts[0]);
+    } finally {
+      if (added !== undefined) await db.delete(audiences).where(eq(audiences.id, added));
+    }
   });
 });

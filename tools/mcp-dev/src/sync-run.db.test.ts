@@ -35,6 +35,19 @@ async function audienceWithRun(tx: Tx, name: string) {
 
 const json = (text: string): unknown => JSON.parse(text);
 
+function idOf(text: string): number {
+  const value = json(text);
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'number'
+  ) {
+    return value.id;
+  }
+  throw new Error(`No run id in: ${text}`);
+}
+
 describe('getSyncRun', () => {
   it('returns a run by id with its audience and batches', () =>
     inRollback(db, async (tx) => {
@@ -75,7 +88,8 @@ describe('getSyncRun', () => {
       const first = await audienceWithRun(tx, 'MCP test first');
       const second = await audienceWithRun(tx, 'MCP test second');
 
-      expect(json((await getSyncRun(tx, {})).text)).toMatchObject({ id: second.run.id });
+      // At least ours: a run another session commits meanwhile is newer still.
+      expect(idOf((await getSyncRun(tx, {})).text)).toBeGreaterThanOrEqual(second.run.id);
       expect(json((await getSyncRun(tx, { audienceId: first.audience.id })).text)).toMatchObject({
         id: first.run.id,
         batches: [],

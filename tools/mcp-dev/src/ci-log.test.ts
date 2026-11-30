@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { getFailedCiLog, parseRemote, trimJobLog, type CiLogDeps } from './ci-log.ts';
+import {
+  CUT_MARKER,
+  getFailedCiLog,
+  parseRemote,
+  TOTAL_BYTES,
+  trimJobLog,
+  type CiLogDeps,
+} from './ci-log.ts';
 
 // A real job log, trimmed, without its color codes: gh refuses to show a diff with terminal escapes.
 const fixture = readFileSync(new URL('fixtures/failed-db-tests.txt', import.meta.url), 'utf8');
@@ -87,6 +94,51 @@ describe('trimJobLog', () => {
     expect(out.endsWith('##[error]boom')).toBe(true);
   });
 
+  it('fits the marker and the kept lines exactly into the budget', () => {
+    const lines = log(
+      '##[group]Run tests',
+      ...Array.from({ length: 10 }, (_, i) => `line ${i}`),
+      '##[error]boom',
+    );
+    const whole = trimJobLog(lines, { before: 50, maxBytes: 1e6 }).split('\n');
+    const three = `${CUT_MARKER}\n${whole.slice(-3).join('\n')}`;
+    const budget = Buffer.byteLength(three);
+    expect(trimJobLog(lines, { before: 50, maxBytes: budget })).toBe(three);
+    // One byte less leaves room for two lines only.
+    expect(trimJobLog(lines, { before: 50, maxBytes: budget - 1 })).toBe(
+      `${CUT_MARKER}\n${whole.slice(-2).join('\n')}`,
+    );
+  });
+
+  it('keeps the start of an error line too long for the budget, never dropping it', () => {
+    const lines = log('##[group]Run tests', `##[error]${'é'.repeat(500)}`);
+    const out = trimJobLog(lines, { maxBytes: 100 });
+    expect(Buffer.byteLength(out)).toBeLessThanOrEqual(100);
+    expect(out.startsWith(`${CUT_MARKER}\n##[error]éé`)).toBe(true);
+    expect(out.endsWith('é…')).toBe(true);
+  });
+
+  it('keeps cleanup out of a step, and shows an error in cleanup under its own header', () => {
+    const lines = log(
+      '##[group]Run tests',
+      'a',
+      '##[error]test failed',
+      'Post job cleanup.',
+      'cleanup output',
+      '##[error]cleanup failed',
+    );
+    expect(trimJobLog(lines, { before: 1 })).toBe(
+      [
+        'Run tests',
+        'a',
+        '##[error]test failed',
+        'Post job cleanup.',
+        'cleanup output',
+        '##[error]cleanup failed',
+      ].join('\n'),
+    );
+  });
+
   it('without an error line, shows the end of the last step', () => {
     const lines = log('##[group]Run tests', 'a', 'b', 'c', 'Post job cleanup.', 'cleanup');
     expect(trimJobLog(lines, { before: 2 })).toBe('Run tests\n…\nb\nc');
@@ -150,6 +202,12 @@ const deps = (fetchImpl: typeof fetch): CiLogDeps => ({
   fetch: fetchImpl,
 });
 
+/** What trimJobLog makes of a one-step log with an error line of `size` x's. */
+const excerpt = (size: number) => `Run tests\n##[error]${'x'.repeat(size)}`;
+/** The bytes of a job's part of the reply. */
+const part = (name: string, size: number) =>
+  Buffer.byteLength(`\n## Job "${name}", failed step "Database tests"\n${excerpt(size)}`);
+
 describe('getFailedCiLog', () => {
   it('reports each failed job with its failed step and errors, using only GET', async () => {
     const { fetchImpl, requests } = stubFetch({
@@ -170,6 +228,42 @@ describe('getFailedCiLog', () => {
     expect(result.text).not.toContain('lint');
     expect(requests.every((request) => request.method === 'GET')).toBe(true);
     expect(requests.every((request) => request.auth === 'Bearer secret')).toBe(true);
+  });
+
+  it('counts line breaks and the notice, so the reply never exceeds TOTAL_BYTES', async () => {
+    // Three jobs whose header and parts add up to exactly TOTAL_BYTES, before line breaks.
+    const header = `Run 4 · CI · failure · https://github.com/o/r/actions/runs/4`;
+    const last =
+      TOTAL_BYTES -
+      Buffer.byteLength(header) -
+      part('job 1', 8100) -
+      part('job 2', 8100) -
+      part('job 3', 0);
+    const sizes = [8100, 8100, last];
+    expect(Buffer.byteLength(excerpt(last))).toBeLessThanOrEqual(8192);
+
+    const jobs = sizes.map((_, i) => ({
+      id: 11 + i,
+      name: `job ${i + 1}`,
+      conclusion: 'failure',
+      steps: failedJob.steps,
+    }));
+    const { fetchImpl } = stubFetch({
+      [`${API}/actions/runs/4`]: run(4, 'failure'),
+      [`${API}/actions/runs/4/jobs?filter=latest&per_page=100`]: { jobs },
+      ...Object.fromEntries(
+        jobs.map((job, i) => [
+          `${API}/actions/jobs/${job.id}/logs`,
+          log('##[group]Run tests', `##[error]${'x'.repeat(sizes[i] ?? 0)}`),
+        ]),
+      ),
+    });
+    const { text } = await getFailedCiLog({ runId: 4 }, deps(fetchImpl));
+    expect(text.startsWith(`${header}\n`)).toBe(true);
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(TOTAL_BYTES);
+    expect(text).toContain('## Job "job 2"');
+    expect(text).not.toContain('## Job "job 3"');
+    expect(text.endsWith('… 1 more failed job(s) left out to keep this short.')).toBe(true);
   });
 
   it('says so when no job failed', async () => {

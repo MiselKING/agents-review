@@ -14,10 +14,13 @@ const MAX_JOBS = 10;
 
 export const PER_JOB_BYTES = 8 * 1024;
 export const TOTAL_BYTES = 24 * 1024;
+// The "more failed jobs left out" notice and its line break fit in this many bytes.
+const NOTICE_ROOM = 100;
 
 type Line = { text: string; stamped: boolean };
 
 const bytes = (text: string) => Buffer.byteLength(text, 'utf8');
+const isSectionStart = (text: string) => text.startsWith(STEP_START) || JOB_END.has(text);
 
 function parseLines(log: string): Line[] {
   return log.split(/\r?\n/).map((raw) => {
@@ -26,26 +29,47 @@ function parseLines(log: string): Line[] {
   });
 }
 
-/** Keeps the end of `lines` that fits in `budget` bytes, with a marker when lines were cut. */
+export const CUT_MARKER = '… (cut to fit)';
+
+/** The start of `text` that fits in `budget` bytes, never splitting a character. */
+function cutToBytes(text: string, budget: number): string {
+  let out = '';
+  let used = 0;
+  for (const char of text) {
+    used += bytes(char);
+    if (used > budget) break;
+    out += char;
+  }
+  return out;
+}
+
+/**
+ * The marker, then the end of `lines` that fits in `budget` bytes with it. A last line that
+ * alone is too long keeps its start, so an error line is never dropped whole.
+ */
 function fitEnd(lines: string[], budget: number): string {
+  const room = budget - bytes(CUT_MARKER) - 1;
   const kept: string[] = [];
   let used = 0;
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i] ?? '';
-    if (used + bytes(line) + 1 > budget) {
-      kept.unshift('… (cut to fit)');
+    const cost = bytes(line) + (kept.length > 0 ? 1 : 0);
+    if (used + cost > room) {
+      if (kept.length === 0) kept.push(`${cutToBytes(line, room - bytes('…'))}…`);
       break;
     }
     kept.unshift(line);
-    used += bytes(line) + 1;
+    used += cost;
   }
-  return kept.join('\n');
+  return [CUT_MARKER, ...kept].join('\n');
 }
 
 /**
  * The parts of a job log that explain a failure: each `##[error]` line with its continuation
- * lines and up to `before` lines before it, within its step, under the step's `Run …` header.
- * Setup and cleanup output is left out. Without any `##[error]`, the last lines of the last step.
+ * lines and up to `before` lines before it, within its section, under the section's header.
+ * A section is a step (`Run …`) or the job's cleanup (`Post job cleanup.`), so a test's error
+ * never pulls in cleanup output, and an error in cleanup shows under its own header. Other
+ * setup and cleanup output is left out. Without any `##[error]`, the last lines of the last step.
  */
 export function trimJobLog(
   log: string,
@@ -53,8 +77,12 @@ export function trimJobLog(
 ): string {
   const lines = parseLines(log);
   const stepStartAt = (index: number) => {
-    for (let i = index; i >= 0; i--) if (lines[i]?.text.startsWith(STEP_START)) return i;
+    for (let i = index; i >= 0; i--) if (isSectionStart(lines[i]?.text ?? '')) return i;
     return -1;
+  };
+  const headerOf = (index: number) => {
+    const text = lines[index]?.text ?? '';
+    return text.startsWith(STEP_START) ? text.slice('##[group]'.length) : text;
   };
 
   const windows: { header: number; start: number; end: number }[] = [];
@@ -81,7 +109,7 @@ export function trimJobLog(
   let shownEnd = -2;
   for (const { header, start, end } of windows) {
     if (header !== shownHeader) {
-      out.push(header === -1 ? '(before the first step)' : (lines[header]?.text.slice(9) ?? ''));
+      out.push(header === -1 ? '(before the first step)' : headerOf(header));
       shownHeader = header;
       shownEnd = header;
     }
@@ -208,9 +236,12 @@ export async function getFailedCiLog(input: CiLogInput, deps: CiLogDeps): Promis
       const step = job.steps?.find((s) => s.conclusion === 'failure')?.name ?? 'unknown';
       const excerpt = trimJobLog(logs[index] ?? '', { before: input.before });
       const part = `\n## Job "${job.name}", failed step "${step}"\n${excerpt}`;
-      if (used + bytes(part) > TOTAL_BYTES) break;
+      // One byte for the line break that joins it, and room for the notice if jobs remain.
+      const cost = 1 + bytes(part);
+      const reserve = index + 1 < failed.length ? NOTICE_ROOM : 0;
+      if (used + cost + reserve > TOTAL_BYTES) break;
       parts.push(part);
-      used += bytes(part);
+      used += cost;
     }
     const left = failed.length - (parts.length - 1);
     if (left > 0) parts.push(`\n… ${left} more failed job(s) left out to keep this short.`);
