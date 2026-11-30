@@ -198,7 +198,7 @@ jobs:
             '[.[][] | select(.user.login | IN($bots[])) | {created_at, body}]' > pr-context/bot-comments.json
       - id: claude
         if: ${{ steps.context.outputs.stale != 'true' }}
-        uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
         timeout-minutes: 20
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

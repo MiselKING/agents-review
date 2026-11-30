@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       # Installs pnpm from package.json `packageManager`, Node from .nvmrc, then runs `pnpm install`.
       - id: install
-        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         timeout-minutes: 5
         with:
           cache: true
@@ -67,7 +67,7 @@ jobs:
         timeout-minutes: 2
         with:
           persist-credentials: false
-      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         timeout-minutes: 5
         with:
           cache: true
@@ -88,12 +88,12 @@ jobs:
     timeout-minutes: 20
     # Chromium and its system packages come with the image. Keep the tag equal to @playwright/test.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.0-resolute@sha256:4d70b558dbaff71611b2f3e7a32aa2b4d42cfc892078ad368cb7ea229c2ffd1f
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute@sha256:dcf385f7a31aa1cbb0a7a0c97a539142bf70480b661f89f26a774ec1fe2edd1d
       options: --user 1001
     # This image has no Docker, so Postgres runs beside the job. Keep the tag equal to docker-compose.yml.
     services:
       postgres:
-        image: postgres:18-alpine
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -111,7 +111,7 @@ jobs:
         timeout-minutes: 2
         with:
           persist-credentials: false
-      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         timeout-minutes: 5
         with:
           cache: true
