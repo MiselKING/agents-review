@@ -24,7 +24,7 @@ One monorepo (pnpm workspaces + Turborepo) with 6 packages today and a 7th plann
 - `services/mock-destination`: fake ad platform with rate limits and random failures
 - `packages/shared`: GraphQL schema and shared types
 - `packages/db`: database schema, migrations and seed
-- `tools/mcp-dev` (planned, Phase 6): custom MCP server that gives agents CI logs and sync-run data
+- `tools/mcp-dev`: custom MCP server that gives agents sync-run data and the failed steps of CI runs ([below](#dev-mcp-server-optional))
 
 Postgres runs in Docker Compose with about 100k seeded rows. Nothing is hosted. Everything runs locally, in the dev container and in CI.
 
@@ -99,6 +99,13 @@ Lets Claude Code read issues, PRs and CI logs. `.mcp.json` sets it to read-only.
 3. Start Claude Code, approve the `github` server when asked, and check `/mcp`.
 
 Without the token, Claude Code works as before; `/mcp` shows `github` as failed.
+
+### Dev MCP server (optional)
+`tools/mcp-dev`, listed in `.mcp.json` as `mcp-dev`. Both tools only read; the Claude runs in GitHub Actions don't load it.
+- `get_sync_run`: a sync run with its audience, counts, error and batches, from the local database. By `runId`, or the latest run (`audienceId` for one audience). Needs Postgres up (`docker compose up -d`).
+- `get_failed_ci_log`: the failed steps of a CI run and their error lines, without setup or cleanup output. By `runId`, `pr` or `branch`. Needs `GITHUB_MCP_TOKEN` (above). Works locally, not in the dev container: its firewall blocks the storage host GitHub serves logs from.
+
+To turn it on: `pnpm install`, start Claude Code, approve `mcp-dev` when asked, and check `/mcp`.
 
 ### GitHub setup for the agent workflows
 Not needed to run the app; this is what the workflows in GitHub rely on (details in the [plan](docs/_project-plan.md)):

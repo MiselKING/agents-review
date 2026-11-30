@@ -69,6 +69,41 @@ export async function findSyncRun(
   return row && withAudience(row);
 }
 
+/** The newest run, optionally for one audience. */
+export async function findLatestSyncRun(
+  db: Queryable,
+  filter: { audienceId?: number } = {},
+): Promise<SyncRunWithAudience | undefined> {
+  const [row] = await runsWithAudience(db)
+    .where(filter.audienceId === undefined ? undefined : eq(syncRuns.audienceId, filter.audienceId))
+    .orderBy(desc(syncRuns.id))
+    .limit(1);
+  return row && withAudience(row);
+}
+
+/** A batch without its customer ids, which can run to thousands; `memberCount` counts them. */
+export type SyncBatchSummary = Pick<
+  SyncBatchRow,
+  'batchIndex' | 'status' | 'attempts' | 'lastError' | 'nextAttemptAt' | 'idempotencyKey'
+> & { memberCount: number };
+
+/** Every batch of a run, in order. */
+export function listSyncRunBatches(db: Queryable, runId: number): Promise<SyncBatchSummary[]> {
+  return db
+    .select({
+      batchIndex: syncBatches.batchIndex,
+      status: syncBatches.status,
+      attempts: syncBatches.attempts,
+      lastError: syncBatches.lastError,
+      nextAttemptAt: syncBatches.nextAttemptAt,
+      idempotencyKey: syncBatches.idempotencyKey,
+      memberCount: sql<number>`cardinality(${syncBatches.customerIds})`.mapWith(Number),
+    })
+    .from(syncBatches)
+    .where(eq(syncBatches.runId, runId))
+    .orderBy(asc(syncBatches.batchIndex));
+}
+
 /** Runs newest first, optionally for one audience, starting after the run id `after`. */
 export async function listSyncRuns(
   db: Queryable,

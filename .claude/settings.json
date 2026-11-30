@@ -10,7 +10,9 @@
             "Bash(pnpm format:check)",
             "Bash(pnpm codegen)",
             "Bash(pnpm codegen:check)",
-            "Bash(pnpm --filter * exec vitest run *)"
+            "Bash(pnpm --filter * exec vitest run *)",
+            "mcp__mcp-dev__get_sync_run",
+            "mcp__mcp-dev__get_failed_ci_log"
         ],
         "ask": [
             "Edit(./docs/_project-plan.md)",

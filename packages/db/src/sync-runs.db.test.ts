@@ -4,7 +4,14 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { createDb } from './client.ts';
 import { inRollback, type Tx } from './rollback.ts';
 import { audiences, syncBatches, syncRuns } from './schema.ts';
-import { claimNextSyncRun, findSyncRun, finishSyncRun, listSyncRuns } from './sync-runs.ts';
+import {
+  claimNextSyncRun,
+  findLatestSyncRun,
+  findSyncRun,
+  finishSyncRun,
+  listSyncRunBatches,
+  listSyncRuns,
+} from './sync-runs.ts';
 
 const { db, pool } = createDb();
 afterAll(() => pool.end());
@@ -84,6 +91,68 @@ describe('listSyncRuns and findSyncRun', () => {
         [one.id, one.audienceId],
       ]);
       expect((await findSyncRun(tx, one.id))?.audience.archivedAt).toBeInstanceOf(Date);
+    }));
+});
+
+describe('findLatestSyncRun', () => {
+  it('finds the newest run, or the newest for one audience', () =>
+    inRollback(db, async (tx) => {
+      const older = await runOf(tx, { status: 'queued', day: 1 });
+      await tx.update(syncRuns).set({ status: 'succeeded' }).where(eq(syncRuns.id, older.id));
+      const [again] = await tx
+        .insert(syncRuns)
+        .values({ audienceId: older.audienceId, status: 'succeeded' })
+        .returning();
+      const newest = await runOf(tx, { status: 'queued', day: 2 });
+
+      // At least ours: a run another session commits meanwhile is newer still.
+      expect((await findLatestSyncRun(tx))?.id).toBeGreaterThanOrEqual(newest.id);
+      const forAudience = await findLatestSyncRun(tx, { audienceId: older.audienceId });
+      expect(forAudience?.id).toBe(again?.id);
+      expect(forAudience?.audience.id).toBe(older.audienceId);
+      expect(await findLatestSyncRun(tx, { audienceId: -1 })).toBeUndefined();
+    }));
+});
+
+describe('listSyncRunBatches', () => {
+  it("lists a run's batches in order, with a member count instead of customer ids", () =>
+    inRollback(db, async (tx) => {
+      const run = await runOf(tx, { status: 'running', day: 1, heartbeatAt: ALIVE });
+      const retryAt = new Date(Date.UTC(2000, 0, 1, 12));
+      await tx.insert(syncBatches).values([
+        {
+          runId: run.id,
+          batchIndex: 1,
+          customerIds: [4, 5],
+          status: 'pending',
+          attempts: 2,
+          lastError: 'HTTP 503',
+          nextAttemptAt: retryAt,
+        },
+        { runId: run.id, batchIndex: 0, customerIds: [1, 2, 3], status: 'sent', attempts: 1 },
+      ]);
+
+      const batches = await listSyncRunBatches(tx, run.id);
+      expect(batches.map(({ idempotencyKey: _key, ...rest }) => rest)).toEqual([
+        {
+          batchIndex: 0,
+          status: 'sent',
+          attempts: 1,
+          lastError: null,
+          nextAttemptAt: null,
+          memberCount: 3,
+        },
+        {
+          batchIndex: 1,
+          status: 'pending',
+          attempts: 2,
+          lastError: 'HTTP 503',
+          nextAttemptAt: retryAt,
+          memberCount: 2,
+        },
+      ]);
+      expect(batches[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+      expect(await listSyncRunBatches(tx, -1)).toEqual([]);
     }));
 });
 

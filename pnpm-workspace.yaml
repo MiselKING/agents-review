@@ -2,6 +2,7 @@ packages:
   - apps/*
   - services/*
   - packages/*
+  - tools/*
 
 # Fail install on the wrong Node or pnpm version (see engines in package.json).
 engineStrict: true
