@@ -9,6 +9,7 @@
     "prepare": "git config core.hooksPath .githooks",
     "test:db": "pnpm --recursive --workspace-concurrency=1 run test:db",
     "test:e2e": "pnpm --filter ./apps/web run test:e2e",
+    "screenshot": "pnpm --filter ./apps/web run screenshot",
     "lint": "oxlint",
     "typecheck": "tsc -p tsconfig.json && turbo run typecheck",
     "format": "oxfmt",

@@ -9,6 +9,9 @@ services:
         # Claude Code version from the stable channel. To upgrade, change it and rebuild.
         CLAUDE_CODE_VERSION: 2.1.311
     command: sleep infinity
+    # An init process as PID 1 reaps exited processes; without it, a dev server that a test run
+    # stopped stays a zombie, and the next Vite start refuses to run next to it.
+    init: true
     # For the default-deny firewall (init-firewall.sh).
     cap_add: [NET_ADMIN, NET_RAW]
     volumes:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeDatabaseUrl, findPortMismatch } from './url.ts';
+import { describeDatabaseUrl, findNonLocalDatabase, findPortMismatch } from './url.ts';
 
 const url = 'postgres://user:s3cret@localhost:5433/agents_review';
 
@@ -14,6 +14,29 @@ describe('describeDatabaseUrl', () => {
 
   it('falls back to the default port', () => {
     expect(describeDatabaseUrl('postgres://localhost/db')).toBe('localhost:5432/db');
+  });
+});
+
+describe('findNonLocalDatabase', () => {
+  it.each([
+    'postgres://user:s3cret@localhost:5433/agents_review',
+    'postgres://user:s3cret@LOCALHOST/agents_review',
+    'postgres://user:s3cret@127.0.0.1:5432/agents_review',
+    'postgres://user:s3cret@[::1]:5432/agents_review',
+    'postgres://user:s3cret@postgres:5432/agents_review',
+    'postgres:///agents_review?host=/var/run/postgresql',
+  ])('allows the local database %s', (databaseUrl) => {
+    expect(findNonLocalDatabase(databaseUrl)).toBeUndefined();
+  });
+
+  it.each([
+    'postgres://user:s3cret@db.example.com:5432/agents_review',
+    'postgres://user:s3cret@10.0.0.5:5432/agents_review',
+    'postgres://user:s3cret@localhost.example.com/agents_review',
+  ])('refuses %s, without showing the credentials', (databaseUrl) => {
+    const message = findNonLocalDatabase(databaseUrl);
+    expect(message).toMatch(/only runs against a local database/);
+    expect(message).not.toContain('s3cret');
   });
 });
 

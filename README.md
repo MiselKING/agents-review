@@ -61,6 +61,8 @@ Open http://localhost:5173. The API is at http://localhost:4000/graphql.
 
 View the data: `pnpm --filter ./packages/db exec drizzle-kit studio`, then open https://local.drizzle.studio.
 
+Screenshots of the pages your change affects, before (`origin/main`) and after (your changes): `pnpm screenshot`. They go to `screenshots/`; `pnpm screenshot --help` lists the options.
+
 Stop: `Ctrl+C`, then `docker compose stop`. Tests and other commands are in [AGENTS.md](AGENTS.md#commands).
 
 ## Dev container (optional)
@@ -83,6 +85,7 @@ Flow: issue → agent builds on a branch → draft PR → CI → AI review → m
     - in GitHub Actions runs there are no commands or hooks, so it only writes the test first
   - `write-tests`: picks unit, database or e2e, names a test to copy, and gives the command for one file
   - `add-graphql-field`: the order of steps for a GraphQL change: schema, codegen, resolvers, tests, web queries
+  - `screenshot-ui`: takes before/after screenshots of the pages a change affects with `pnpm screenshot`, looks at the ones that changed, checks the issue's acceptance criteria, and attaches them to the PR once you agree
   - `write-issue`: turns short notes into an issue that matches the forms. Only when you type `/write-issue`
 - Writing issues: the issue forms on GitHub, or `/write-issue` in Claude Code with short notes (format in `.claude/skills/write-issue/SKILL.md`)
 - Side flows:
