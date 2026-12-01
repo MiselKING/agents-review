@@ -9,7 +9,8 @@ import { createApi } from './yoga.ts';
 const { db, pool } = createDb();
 // One moment for every request, so time-window counts from different requests agree.
 const now = new Date();
-const gql = graphqlClient(createApi(db, { now: () => now }));
+const api = createApi(db, { now: () => now });
+const gql = graphqlClient(api);
 const createdIds: string[] = [];
 
 const NAME_PREFIX = 'API test ';
@@ -206,6 +207,37 @@ describe('updating and archiving', () => {
       const body = await gql(mutation, { id, input: { name: 'x' } });
       expect(body.errors?.[0]?.extensions?.code).toBe('NOT_FOUND');
     }
+  });
+});
+
+const archiveFrom = (id: string) => `mutation { archiveAudience(id: "${id}") { id } }`;
+
+describe('cross-site form posts', () => {
+  const fromOtherSite = { origin: 'https://evil.example' };
+
+  it('a form-encoded archive is refused and the audience stays', async () => {
+    const id = await create(testName('form post'), countryFilter('DEU'));
+    const response = await api.fetch('http://localhost/graphql', {
+      method: 'POST',
+      headers: { ...fromOtherSite, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ query: archiveFrom(id) }).toString(),
+    });
+    expect(response.status).toBe(403);
+    expect(at(await gql(LOAD, { id }), 'data', 'audience', 'id')).toBe(id);
+  });
+
+  it('a multipart archive is refused and the audience stays', async () => {
+    const id = await create(testName('multipart post'), countryFilter('DEU'));
+    const form = new FormData();
+    form.set('operations', JSON.stringify({ query: archiveFrom(id) }));
+    form.set('map', '{}');
+    const response = await api.fetch('http://localhost/graphql', {
+      method: 'POST',
+      headers: fromOtherSite,
+      body: form,
+    });
+    expect(response.status).toBe(403);
+    expect(at(await gql(LOAD, { id }), 'data', 'audience', 'id')).toBe(id);
   });
 });
 
