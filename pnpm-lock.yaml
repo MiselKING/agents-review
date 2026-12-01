@@ -242,6 +242,9 @@ importers:
       '@agents-review/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@graphql-yoga/plugin-csrf-prevention':
+        specifier: ^4.1.1
+        version: 4.1.1(graphql-yoga@6.1.1(graphql@17.1.0))(graphql@17.1.0)
       graphql:
         specifier: 'catalog:'
         version: 17.1.0
@@ -1322,6 +1325,13 @@ packages:
     resolution: {integrity: sha512-mB9oAsNCm9aM3/SOv4YtBMqZbYj10R7dkq8byBqxGY/ncFwhf2oQzMV+LCRlWoDSEBJ3COiR1yeDvMtsoOsuFQ==}
     peerDependencies:
       graphql: ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0
+
+  '@graphql-yoga/plugin-csrf-prevention@4.1.1':
+    resolution: {integrity: sha512-etUqv+ex5Jghd57shT4RoO0H8DyyqnS++a/p4r5N83DyXBHIVFrBy95RIbsbUvBpK4z9ipWPcAuXTrlwdF7S+g==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      graphql: ^16.0.0 || ^17.0.0
+      graphql-yoga: ^6.1.1
 
   '@graphql-yoga/subscription@6.0.0':
     resolution: {integrity: sha512-7itRaKCigZXL5gbgtKg8+/xCB2NI5T/1p1yIcAx8fht2nEMmu/2RlQ8xtpsa25xKy/u5h4Y9nDSQo7kV/nCcBg==}
@@ -4415,6 +4425,11 @@ snapshots:
   '@graphql-typed-document-node/core@3.2.0(graphql@17.1.0)':
     dependencies:
       graphql: 17.1.0
+
+  '@graphql-yoga/plugin-csrf-prevention@4.1.1(graphql-yoga@6.1.1(graphql@17.1.0))(graphql@17.1.0)':
+    dependencies:
+      graphql: 17.1.0
+      graphql-yoga: 6.1.1(graphql@17.1.0)
 
   '@graphql-yoga/subscription@6.0.0':
     dependencies:
