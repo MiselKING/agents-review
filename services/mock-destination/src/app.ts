@@ -59,6 +59,15 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+/** The request's path, or undefined when its URL can't be parsed. */
+function pathOf(url: string | undefined): string | undefined {
+  try {
+    return new URL(url ?? '/', 'http://localhost').pathname;
+  } catch {
+    return undefined;
+  }
+}
+
 const fingerprintOf = (audienceId: string, members: Member[]) =>
   createHash('sha256')
     .update(JSON.stringify([audienceId, members]))
@@ -165,7 +174,12 @@ export function createApp(options: AppOptions) {
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     // Only the path is logged: a query string could carry anything, emails included.
-    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+    const path = pathOf(req.url);
+    if (path === undefined) {
+      log(`${req.method} (malformed URL) 400`);
+      send(res, { status: 400, body: { error: 'Malformed request URL.' } });
+      return;
+    }
     let answer: Answer;
     try {
       answer = await route(req, path);
@@ -180,6 +194,10 @@ export function createApp(options: AppOptions) {
   }
 
   return createServer((req, res) => {
-    void handle(req, res);
+    // A rejected handler would otherwise stop the whole process.
+    handle(req, res).catch(() => {
+      if (res.headersSent) res.destroy();
+      else send(res, serverError);
+    });
   });
 }
