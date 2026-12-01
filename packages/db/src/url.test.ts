@@ -29,6 +29,7 @@ describe('findNonLocalDatabase', () => {
     'postgres:///agents_review?host=/var/run/postgresql',
     'postgres://user:s3cret@%2Fvar%2Frun%2Fpostgresql/agents_review',
     'postgres://user:s3cret@db.example.com/agents_review?host=localhost',
+    'postgresql://user:s3cret@localhost:5432/agents_review',
     // No host anywhere: pg connects to localhost.
     'postgres:///agents_review',
   ])('allows the local database %s', (databaseUrl) => {
@@ -46,6 +47,20 @@ describe('findNonLocalDatabase', () => {
     const message = findNonLocalDatabase(databaseUrl, noEnv);
     expect(message).toMatch(/only runs against a local database/);
     expect(message).toContain(`points to ${host}.`);
+    expect(message).not.toContain('s3cret');
+  });
+
+  it.each([
+    // pg reads a socket: URL's host from its path, so this one connects to db.example.com over TCP.
+    'socket:db.example.com?db=agents_review',
+    'SOCKET:db.example.com?db=agents_review',
+    'socket://user:s3cret@localhost/db.example.com?db=agents_review',
+    'mysql://user:s3cret@localhost/agents_review',
+    'http://user:s3cret@localhost/agents_review',
+  ])('refuses %s, since only postgres: and postgresql: URLs are checked', (databaseUrl) => {
+    const message = findNonLocalDatabase(databaseUrl, noEnv);
+    expect(message).toBeDefined();
+    expect(message).toMatch(/only runs against a local database/);
     expect(message).not.toContain('s3cret');
   });
 
