@@ -139,6 +139,20 @@ describe('trimJobLog', () => {
     );
   });
 
+  // Each case took minutes when every error line scanned back for its step or forward over its
+  // continuation lines; the test timeout only catches that.
+  it.each([
+    ['error lines in one step', `${at(1)} ##[error]boom`],
+    ['continuation lines that look like errors', '##[error]boom'],
+  ])('trims a log with 200,000 %s in one pass', (_name, errorLine) => {
+    const lines = [`${at(0)} ##[group]Run tests`, `${at(1)} ##[error]first`];
+    for (let i = 0; i < 200_000; i++) lines.push(errorLine);
+    const out = trimJobLog(lines.join('\n'), { maxBytes: 1000 });
+    expect(Buffer.byteLength(out)).toBeLessThanOrEqual(1000);
+    expect(out.startsWith(`${CUT_MARKER}\n`)).toBe(true);
+    expect(out.endsWith('\n##[error]boom')).toBe(true);
+  });
+
   it('without an error line, shows the end of the last step', () => {
     const lines = log('##[group]Run tests', 'a', 'b', 'c', 'Post job cleanup.', 'cleanup');
     expect(trimJobLog(lines, { before: 2 })).toBe('Run tests\n…\nb\nc');
