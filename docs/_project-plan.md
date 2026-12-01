@@ -1,6 +1,6 @@
 # Agents-Driven Flow: Project Plan
 
-Nov 4, 2026 (updated Nov 11, 2026) · @Mishel
+Nov 4, 2026 (updated Nov 30, 2026) · @Mishel
 
 ## Goal
 
@@ -56,7 +56,7 @@ Agents now cover the whole lifecycle, not just writing code. In Anthropic's 2026
 | Maintenance | Label issues, sync docs | Neither. No issue triage while issues come only from you, through `write-issue` (#66). No docs-sync job: REVIEW.md flags a PR that changes commands, ports, setup or env vars without updating the docs |
 | Tool access (MCP) | Agents query CI, logs, tickets | GitHub's MCP server + one custom MCP server |
 | Cloud environments | Isolated environments for agents | Dev container with a firewall, also usable in Codespaces |
-| Non-engineers | Small change requests from outside engineering | An issue form in, a PR with screenshots out |
+| Non-engineers | Small change requests from outside engineering | An issue form in, a PR out; screenshots on it with `/screenshot-ui` until CI can attach them |
 
 ## Agent setup
 
@@ -106,7 +106,7 @@ agents-review/
 - **REVIEW.md** is the review policy: three passes (bugs, security, match with acceptance criteria), what counts as Important versus a nit, at most 5 nits, and what to skip. Copilot code review reads it automatically. CodeRabbit and the Claude Code Action don't: list it in `.coderabbit.yaml` under `knowledge_base.code_guidelines.filePatterns`, and name it in the Claude review prompt.
 - **Skills** are repeatable workflows the agent pulls in when relevant. `write-issue` runs only when you call it.
 - **`.mcp.json`** holds GitHub's MCP server and your custom server. GitHub's is the hosted one (the dev container has no Docker), with a read-only fine-grained token from `GITHUB_MCP_TOKEN`, a few toolsets, and read-only mode (no merge or other write tool) (#70). Lockdown mode, which hides content from people without push access, stays off: it hid CodeRabbit's reviews, and `get_review_comments` failed on any PR with an inline comment from Claude's review. `claude -p` and the Claude Code Action load `.mcp.json` without asking, so the Claude jobs in GitHub Actions pass `--strict-mcp-config`: a server from `.mcp.json` would run in a job that holds the Claude token.
-- **Dev container** starts from Anthropic's reference container. Its default-deny firewall is what makes unattended runs reasonable, and it's the only place to skip permission prompts. Claude Code's built-in sandbox isn't used: it doesn't run on native Windows. In WSL you can turn it on for yourself with `/sandbox`.
+- **Dev container** starts from Anthropic's reference container. Its default-deny firewall is what makes unattended runs reasonable, and it's the only place to skip permission prompts. It runs an init process (`init: true`): without one, a dev server that a test run stopped stays a zombie, and the next Vite start refuses to run (#78). Claude Code's built-in sandbox isn't used: it doesn't run on native Windows. In WSL you can turn it on for yourself with `/sandbox`.
 
 ## Workflows
 
@@ -132,7 +132,7 @@ Both loops send work back to an agent, not to you. You see a PR once CI is green
 | Flow | Trigger | Agent | You |
 | --- | --- | --- | --- |
 | Dependency update | Renovate opens an upgrade PR (weekly) | If CI fails, Claude adapts the code when you ask with `@claude`; no automatic fix or review on Renovate PRs | Comment `@claude` with the failure if CI fails; approve and merge |
-| Visual change | Someone files the "visual change" form; you add the `agent:build` label | Claude edits copy or styles and adds before/after screenshots | Check the screenshots, merge |
+| Visual change | Someone files the "visual change" form; you add the `agent:build` label | Claude edits copy or styles. Screenshots come from CI once GitHub lets bots upload images (see "Screenshots" under Setup traps) | Run `/screenshot-ui` on the branch, check the screenshots, merge |
 
 **Always on, no AI:** CodeQL, secret scanning and Dependabot alerts.
 
@@ -161,8 +161,9 @@ Both loops send work back to an agent, not to you. You see a PR once CI is green
   - `check`: no secrets. Applies Claude's changes, runs codegen and format, then lint, typecheck and the unit tests, and reports them in Claude's reply.
   - `publish`: the App's token, and no Claude or install. Applies the patch, refuses agent config, `.github/`, symlinks and submodules, and stops if the branch moved. Then commits, pushes and replies.
 
-  Claude Code's sandbox can't start on GitHub's runners (nested user namespaces are blocked), and the secret scrub (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`) hides secrets and `sudo` from commands but not the files later steps run, so neither is used; both were tested on a runner in #51. A canary test there, with the work and review jobs' settings, confirmed that Claude's file tools can't reach a secret in its environment or outside the workspace, through `/proc`, symlinks, Grep or Glob. Until the `screenshot-ui` skill exists (Phase 6), add the screenshots for UI PRs by hand.
-- **Screenshots:** CI can't paste images into a PR comment. Upload them as a workflow artifact and link it, or commit them to a `screenshots` branch.
+  Claude Code's sandbox can't start on GitHub's runners (nested user namespaces are blocked), and the secret scrub (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`) hides secrets and `sudo` from commands but not the files later steps run, so neither is used; both were tested on a runner in #51. A canary test there, with the work and review jobs' settings, confirmed that Claude's file tools can't reach a secret in its environment or outside the workspace, through `/proc`, symlinks, Grep or Glob.
+- **Screenshots:** CI can't put images in a PR comment yet. `gh pr comment --attach` (gh 2.99 and later) uploads them, but GitHub's upload endpoint refuses App installation tokens and `GITHUB_TOKEN`, which GitHub calls intended for now ([cli/cli#14309](https://github.com/cli/cli/issues/14309)). A personal token, an assets branch or repo, and artifact links were weighed and dropped: wait for GitHub. Until then, run `/screenshot-ui` locally on a UI PR's branch; it attaches the images with your own login once you agree.
+- **Turn limits:** the Claude Code Action fails a finished run when `num_turns` exceeds `--max-turns`, but it counts every tool result, while Claude Code's limit counts model rounds ([anthropics/claude-code-action#1795](https://github.com/anthropics/claude-code-action/issues/1795)). Parallel reads pushed a plan past 30 and lost it, so the CI limits are doubled (#43, #77). Lower them once the action is fixed.
 - **Schedules:** GitHub disables scheduled workflows after 60 days without repo activity.
 - **Copilot PRs** (optional comparison): workflows don't run on Copilot's pushes until you click "Approve and run workflows", and your approval of a Copilot PR doesn't count.
 
@@ -200,6 +201,7 @@ Repo-wide PR settings (**Settings → General → Pull Requests**):
 - **A PR can't rewrite its own review rules.** See "Review rules" under Setup traps. Copilot reads its instructions from the PR's own branch, so check every PR that touches AGENTS.md or REVIEW.md yourself.
 - **Scoped credentials.** The GitHub App has Contents, Pull requests and Issues write on this repo only, and no Workflows permission, so GitHub refuses its pushes to workflow files. Its tokens last an hour. Secrets live in GitHub environments limited to `main`, never in the container image. Treat the Claude OAuth token and the App's private key like passwords.
 - **Public logs.** Actions logs on a public repo are public. Leave the action's `show_full_output` off.
+- **Test data stays local.** The e2e tests and `pnpm screenshot` write to the database, so both refuse a `DATABASE_URL` whose host, as pg reads it, isn't local.
 - **Isolation.** Skip permission prompts only inside the dev container, as a non-root user. In CI, Claude runs no commands at all, and the branch's code runs only in jobs with no secrets (see "Agent commands in CI").
 - **Cost and loop limits.** `--max-turns` on every headless run, at most one automatic CI-fix attempt per PR, and one automatic review per push, only after CI passes.
 
@@ -288,7 +290,8 @@ Four of the six product features. The other two, member table and run history pa
 
 - ✅ **You:** create a fine-grained GitHub token for this repo only. **Agent:** add the GitHub MCP server to `.mcp.json` with limited toolsets.
 - ✅ **Agent:** custom MCP server in `tools/mcp-dev` (add `tools/*` to `pnpm-workspace.yaml`) with `get_failed_ci_log` and `get_sync_run`. Optional: connect Sentry's MCP server.
-- [ ] **Agent:** `screenshot-ui` skill with Playwright, then the visual-change flow end to end.
+- ✅ **Agent:** `screenshot-ui` skill with Playwright (#76, #78). `pnpm screenshot` captures the pages a change affects, before (`origin/main`) and after, and the skill looks at them, checks the issue's acceptance criteria and attaches them to the PR with your login.
+- [ ] **Agent, once GitHub allows it:** the visual-change flow end to end, with screenshots on agent PRs from CI. Waits for GitHub to let App installation tokens upload images (see "Screenshots" under Setup traps).
 
 **Phase 7: Measure**
 

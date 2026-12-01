@@ -26,6 +26,10 @@ export function findNonLocalDatabase(
     // The URL parser's error holds the whole URL, password included, so it isn't passed on.
     return `DATABASE_URL isn't a URL this check can read. ${ONLY_LOCAL}`;
   }
+  // pg reads other schemes differently: a socket: URL takes its host from the path.
+  if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') {
+    return `DATABASE_URL must start with postgres:// or postgresql://. ${ONLY_LOCAL}`;
+  }
   const hostParams = url.searchParams.getAll('host');
   // The URL parser reads the first one, but pg connects to the last one.
   if (hostParams.length > 1) return `DATABASE_URL has more than one host parameter. ${ONLY_LOCAL}`;

@@ -51,6 +51,13 @@ async function start(options: Partial<AppOptions> = {}) {
   return { baseUrl, send, stored, storedCount, lines };
 }
 
+/** The response status, or 'no answer'. The timeout only guards against a request that never gets one. */
+const statusOf = (url: string) =>
+  fetch(url, { signal: AbortSignal.timeout(2000) }).then(
+    (response) => response.status,
+    () => 'no answer',
+  );
+
 /** A random source that returns these values in order, then fails the test if asked for more. */
 function scripted(...values: number[]) {
   return () => {
@@ -253,6 +260,24 @@ describe('other routes and logging', () => {
     const deleted = await fetch(`${app.baseUrl}/audiences/7/members`, { method: 'DELETE' });
     expect(deleted.status).toBe(405);
     expect(deleted.headers.get('allow')).toBe('GET, POST');
+  });
+
+  it('answers 400 to a malformed URL and keeps serving', async () => {
+    const app = await start();
+    expect(await statusOf(`${app.baseUrl}//[`)).toBe(400);
+    expect(await statusOf(`${app.baseUrl}/health`)).toBe(200);
+  });
+
+  it('answers 500 when handling a request fails unexpectedly, and keeps serving', async () => {
+    let calls = 0;
+    const app = await start({
+      log: () => {
+        calls += 1;
+        if (calls === 1) throw new Error('log failed');
+      },
+    });
+    expect(await statusOf(`${app.baseUrl}/health`)).toBe(500);
+    expect(await statusOf(`${app.baseUrl}/health`)).toBe(200);
   });
 
   it('never logs email addresses, even from the query string', async () => {
