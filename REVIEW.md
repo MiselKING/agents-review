@@ -22,7 +22,7 @@ Report every Important finding and at most 5 nits, the most useful first. If you
 - A removed or renamed GraphQL field. Changes are additive.
 - Hand edits to generated code (`apps/api/src/generated/`, `apps/web/src/gql/`) or to migrations (`packages/db/drizzle/`).
 - An app or service importing from another app or service instead of `packages/*`.
-- Deleted, skipped or weakened tests: `.skip`, `.only`, a loosened assertion. A changed expectation in an existing test is fine only if the PR quotes the sentence from the issue or the repo's docs that it now follows, and the test checks at least as much as before.
+- Deleted, skipped or weakened tests: `.skip`, `.only`, a loosened assertion, fewer checks. A changed expectation is fine if it follows the issue (or the repo's docs where the issue says nothing) and checks as much as before. In a bug fix, the PR quotes that sentence. A test the PR leaves failing must be named, with the reason: report it as Important, so a person decides.
 - New behavior without a test next to the code.
 - More than the issue needs: new abstractions, options, helpers or dependencies that its acceptance criteria don't call for.
 - A change to commands, ports, setup steps or env vars without the matching update to AGENTS.md, README.md or `.env.example`.

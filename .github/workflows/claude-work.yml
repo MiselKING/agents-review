@@ -353,8 +353,10 @@ jobs:
                 cat <<'EOF'
 
           Find the root cause of each failure and fix it.
-          - Fix the code when the code is wrong. Change a test only when the test itself is wrong; never
-            delete, skip or weaken one.
+          - Fix the code when the code is wrong. Change a test only when the issue, or the repo's docs if
+            the issue doesn't say, call for what the test should expect. Keep all its checks, and quote that
+            sentence in your reply. Never delete, skip or weaken a test.
+          - If the PR says a test was left failing for a person to decide, don't change it; say so.
           - If the cause is infrastructure (network, runner, timeout), or the fix needs something
             AGENTS.md lists under "Ask first" or "Never", change nothing and explain what a person
             should do.
