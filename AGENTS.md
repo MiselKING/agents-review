@@ -8,6 +8,7 @@ Run from the repo root.
 - First-time setup: `cp .env.example .env && pnpm install && docker compose up -d && pnpm db:migrate && pnpm db:seed`
 - Install: `pnpm install`
 - Dev: `docker compose up -d && pnpm dev` (web :5173, API :4000/graphql, mock destination :4100, Postgres :5432)
+- In the dev container (the repo is at `/workspace`) there's no docker: Postgres already runs there, migrated and seeded, and `DATABASE_URL` points to it. Skip `docker compose` and run every command below as it is, database and e2e tests included.
 - Test one file: `pnpm --filter ./<package-dir> exec vitest run <path-inside-package>` ← use this while iterating
   - Example: `pnpm --filter ./services/sync-worker exec vitest run src/destination.test.ts`
   - Database test (`*.db.test.ts`, needs Postgres up and migrated): add `--config vitest.db.config.ts`, e.g. `pnpm --filter ./apps/api exec vitest run --config vitest.db.config.ts src/sync-runs.db.test.ts`
@@ -30,6 +31,8 @@ Before finishing any change, run and pass:
 4. `pnpm format`
 5. Bug fix: a test that fails without your fix and passes with it
 6. UI change: `pnpm test:e2e`, plus before/after screenshots in the PR
+
+You may leave an existing test failing only if the issue doesn't call for changing it and you can't make it pass by fixing your change. Say which test and what you found in the PR or your reply. A person decides. The new test from item 5 must always pass.
 
 ## Where things live
 
@@ -54,7 +57,7 @@ Before finishing any change, run and pass:
   - push to `main` or force-push, merge or approve PRs
   - read, print or commit `.env` or any secret
   - edit generated code or hand-write migrations
-  - delete, skip or weaken a failing test (no `.skip`, `.only`, or loosened assertions)
+  - delete, skip or weaken a failing test (no `.skip`, `.only`, or loosened assertions). Changing what a test expects isn't weakening when the issue calls for the new behavior. Keep all its checks. In a bug fix, quote the issue's sentence in the PR or your reply.
   - skip the git hooks (`--no-verify`)
   - edit AGENTS.md, CLAUDE.md, REVIEW.md, `.claude/` or `.githooks/` unless asked
   - run `drizzle-kit push`, npm or yarn

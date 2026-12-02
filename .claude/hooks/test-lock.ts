@@ -77,7 +77,8 @@ async function denyReason(): Promise<string | undefined> {
 
   return (
     `\`${relativePath}\` is locked while you fix a bug (\`${LOCK}\`, ${lockedOn}): tests, their helpers and the configs and scripts that run them can't change. ` +
-    `Fix the code, not the test. If the test itself is wrong, or the fix needs this file, stop and ask the user; don't remove the lock to get around this. ` +
+    `Fix the code, not the test. If this is an existing test that expects behavior the issue says is wrong, follow the fix-bug skill's step for existing tests: remove the lock, update only that test, and write the lock again. ` +
+    `If the new test is wrong, or the fix needs this file, stop and explain; don't remove the lock for anything else. ` +
     `To unlock, delete \`${LOCK}\` in the repo root.`
   );
 }
