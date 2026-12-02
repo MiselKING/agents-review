@@ -8,6 +8,7 @@ Run from the repo root.
 - First-time setup: `cp .env.example .env && pnpm install && docker compose up -d && pnpm db:migrate && pnpm db:seed`
 - Install: `pnpm install`
 - Dev: `docker compose up -d && pnpm dev` (web :5173, API :4000/graphql, mock destination :4100, Postgres :5432)
+- In the dev container (the repo is at `/workspace`) there's no docker: Postgres already runs there, migrated and seeded, and `DATABASE_URL` points to it. Skip `docker compose` and run every command below as it is, database and e2e tests included.
 - Test one file: `pnpm --filter ./<package-dir> exec vitest run <path-inside-package>` ← use this while iterating
   - Example: `pnpm --filter ./services/sync-worker exec vitest run src/destination.test.ts`
   - Database test (`*.db.test.ts`, needs Postgres up and migrated): add `--config vitest.db.config.ts`, e.g. `pnpm --filter ./apps/api exec vitest run --config vitest.db.config.ts src/sync-runs.db.test.ts`
@@ -54,7 +55,7 @@ Before finishing any change, run and pass:
   - push to `main` or force-push, merge or approve PRs
   - read, print or commit `.env` or any secret
   - edit generated code or hand-write migrations
-  - delete, skip or weaken a failing test (no `.skip`, `.only`, or loosened assertions)
+  - delete, skip or weaken a failing test (no `.skip`, `.only`, or loosened assertions). If a test fails because it expects behavior that the issue or the repo's docs say is wrong, update what it expects, keep all its checks, and quote that sentence in the PR.
   - skip the git hooks (`--no-verify`)
   - edit AGENTS.md, CLAUDE.md, REVIEW.md, `.claude/` or `.githooks/` unless asked
   - run `drizzle-kit push`, npm or yarn
