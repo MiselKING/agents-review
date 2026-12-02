@@ -32,7 +32,7 @@ Before finishing any change, run and pass:
 5. Bug fix: a test that fails without your fix and passes with it
 6. UI change: `pnpm test:e2e`, plus before/after screenshots in the PR
 
-You may leave a test failing only if it fails the same way as before your change, or you can't tell whether the test or your change is wrong. Say which test and why in the PR or your reply. A person decides.
+You may leave an existing test failing only if the issue doesn't call for changing it and you can't make it pass by fixing your change. Say which test and what you found in the PR or your reply. A person decides. The new test from item 5 must always pass.
 
 ## Where things live
 
@@ -57,7 +57,7 @@ You may leave a test failing only if it fails the same way as before your change
   - push to `main` or force-push, merge or approve PRs
   - read, print or commit `.env` or any secret
   - edit generated code or hand-write migrations
-  - delete, skip or weaken a failing test (no `.skip`, `.only`, or loosened assertions). Changing what a test expects isn't weakening when the issue calls for the new behavior, or the repo's docs do if the issue doesn't. Keep all its checks. In a bug fix, quote that sentence in the PR or your reply.
+  - delete, skip or weaken a failing test (no `.skip`, `.only`, or loosened assertions). Changing what a test expects isn't weakening when the issue calls for the new behavior. Keep all its checks. In a bug fix, quote the issue's sentence in the PR or your reply.
   - skip the git hooks (`--no-verify`)
   - edit AGENTS.md, CLAUDE.md, REVIEW.md, `.claude/` or `.githooks/` unless asked
   - run `drizzle-kit push`, npm or yarn
