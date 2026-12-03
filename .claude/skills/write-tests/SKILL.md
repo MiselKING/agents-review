@@ -29,7 +29,7 @@ Paths are relative to the package directory.
 
 Without `--config vitest.db.config.ts`, a database test file is excluded and Vitest exits with "No test files found".
 
-Database and e2e tests need Postgres up and migrated (`docker compose up -d && pnpm db:migrate`). Playwright starts the API and the web app itself and stops if their ports are busy: stop `pnpm dev` first. If Chromium is missing, run `pnpm test:e2e` once; it installs it. In GitHub Actions runs you can't run commands: write the tests and leave running them to CI.
+Database and e2e tests need Postgres up and migrated (`docker compose up -d && pnpm db:migrate`). Playwright starts the API and the web app itself and stops if their ports are busy: stop `pnpm dev` first. If Chromium is missing, run `pnpm test:e2e` once; it installs it.
 
 ## Unit tests
 
@@ -58,3 +58,7 @@ All database tests share one database, with seed data in it, and files run one a
 - Never delete, skip or weaken a failing test: no `.skip`, `.only`, `.todo` or loosened assertions. Fix the code, or ask if the test itself is wrong.
 - Test behavior, not implementation: assert on outputs, rows and what the user sees, not on private functions or call counts.
 - Before you finish, run `pnpm test`, and `pnpm test:db` if you touched a database test or the code one covers.
+
+## In GitHub Actions
+
+Runs there can't run commands, so skip every step above that runs a test. After you finish, the workflow runs lint, typecheck and the unit tests, and CI runs every test. For a bug fix, still write the test before the fix, and in your reply name the test that reproduces the bug and say why it fails without the fix.
