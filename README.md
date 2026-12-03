@@ -61,7 +61,11 @@ Open http://localhost:5173. The API is at http://localhost:4000/graphql.
 
 View the data: `pnpm --filter ./packages/db exec drizzle-kit studio`, then open https://local.drizzle.studio.
 
+Screenshots of the pages your change affects, before (`origin/main`) and after (your changes): `pnpm screenshot`. They go to `screenshots/`; `pnpm screenshot --help` lists the options.
+
 Stop: `Ctrl+C`, then `docker compose stop`. Tests and other commands are in [AGENTS.md](AGENTS.md#commands).
+
+Stop `pnpm dev` (`Ctrl+C`) before `pnpm test:e2e`: the e2e run starts its own API and web app on the same ports and stops if they're busy.
 
 ## Dev container (optional)
 Use it when Claude should work on its own, without you approving each step, for example a long task or a batch of test runs. Claude then works in a sealed-off container with a firewall and only the tokens you paste in. For everyday development you don't need it.
@@ -83,6 +87,7 @@ Flow: issue → agent builds on a branch → draft PR → CI → AI review → m
     - in GitHub Actions runs there are no commands or hooks, so it only writes the test first
   - `write-tests`: picks unit, database or e2e, names a test to copy, and gives the command for one file
   - `add-graphql-field`: the order of steps for a GraphQL change: schema, codegen, resolvers, tests, web queries
+  - `screenshot-ui`: takes before/after screenshots of the pages a change affects with `pnpm screenshot`, looks at the ones that changed, checks the issue's acceptance criteria, and attaches them to the PR once you agree
   - `write-issue`: turns short notes into an issue that matches the forms. Only when you type `/write-issue`
 - Writing issues: the issue forms on GitHub, or `/write-issue` in Claude Code with short notes (format in `.claude/skills/write-issue/SKILL.md`)
 - Side flows:

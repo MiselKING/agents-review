@@ -86,15 +86,20 @@ export function trimJobLog(
   };
 
   const windows: { header: number; start: number; end: number }[] = [];
+  // Both carry over between error lines, so a log with many errors is still read once.
+  let section = -1;
+  let continuationEnd = -1;
   lines.forEach((line, index) => {
+    if (isSectionStart(line.text)) section = index;
     if (!line.text.startsWith('##[error]')) return;
-    const header = stepStartAt(index);
-    const start = Math.max(header + 1, index - before);
-    let end = index;
+    const start = Math.max(section + 1, index - before);
+    let end = Math.max(index, continuationEnd);
     while (end + 1 < lines.length && lines[end + 1]?.stamped === false) end++;
+    continuationEnd = end;
     const last = windows.at(-1);
-    if (last && last.header === header && start <= last.end + 1) last.end = Math.max(last.end, end);
-    else windows.push({ header, start, end });
+    if (last && last.header === section && start <= last.end + 1)
+      last.end = Math.max(last.end, end);
+    else windows.push({ header: section, start, end });
   });
 
   if (windows.length === 0) {

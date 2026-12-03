@@ -1,6 +1,6 @@
 # Agents-Driven Flow: Project Plan
 
-Nov 4, 2026 (updated Nov 11, 2026) · @Mishel
+Nov 4, 2026 (updated Dec 3, 2026) · @Mishel
 
 ## Goal
 
@@ -56,7 +56,7 @@ Agents now cover the whole lifecycle, not just writing code. In Anthropic's 2026
 | Maintenance | Label issues, sync docs | Neither. No issue triage while issues come only from you, through `write-issue` (#66). No docs-sync job: REVIEW.md flags a PR that changes commands, ports, setup or env vars without updating the docs |
 | Tool access (MCP) | Agents query CI, logs, tickets | GitHub's MCP server + one custom MCP server |
 | Cloud environments | Isolated environments for agents | Dev container with a firewall, also usable in Codespaces |
-| Non-engineers | Small change requests from outside engineering | An issue form in, a PR with screenshots out |
+| Non-engineers | Small change requests from outside engineering | An issue form in, a PR out; screenshots on it with `/screenshot-ui` until CI can attach them |
 
 ## Agent setup
 
@@ -102,11 +102,11 @@ agents-review/
   - After each edit, oxfmt formats the edited file, then Oxlint lints it.
   - Before Claude finishes, lint and typecheck must pass when the working tree has changes. The hook blocks once, then lets Claude stop with a warning, so it can't loop. `--max-turns` is the real limit in headless runs. Tests and codegen aren't checked here: Stop fires after every reply, also mid-task, when a failing test can be on purpose.
 - **Git hooks** (`.githooks/`) run for every agent and person, however the commit or push was started: `pre-commit` refuses commits on `main`, and `pre-push` refuses pushes to `main`. They stay instant on purpose: the definition of done runs in CI, which is the real gate together with the rulesets, so there's no reason to skip them. `pnpm install` turns them on through the `prepare` script; an existing checkout runs `pnpm run prepare` once, since `pnpm install` skips it when nothing changed.
-- **Failing test first** (Phase 5, #68): the `fix-bug` skill writes a test that reproduces the bug, shows it failing, then writes the branch name into a gitignored `.test-lock` in the repo root. While the lock exists, a PreToolUse hook blocks edits to test files, test helpers (`src/test/`), test configs, the `package.json` and `turbo.json` files whose scripts run the tests, and the lock itself, so the agent fixes the code instead of weakening the test. That needs a hook, because a static rule can't depend on the lock. A lock from another branch is ignored, so one left behind blocks nothing; an empty one still locks, and so does any lock in detached HEAD (a rebase or bisect). The hook covers only the file tools (Edit, Write, NotebookEdit), not Bash, and Claude runs in GitHub Actions have no hooks, so there the skill only writes the test first. A CI check that the new tests fail on `main` is left for later, to decide after trying the skill on a practice bug: no common CI setup does it, only benchmarks such as SWE-bench ("FAIL_TO_PASS" tests).
+- **Failing test first** (Phase 5, #68): the `fix-bug` skill writes a test that reproduces the bug, shows it failing, then writes the branch name into a gitignored `.test-lock` in the repo root. While the lock exists, a PreToolUse hook blocks edits to test files, test helpers (`src/test/`), test configs, the `package.json` and `turbo.json` files whose scripts run the tests, and the lock itself, so the agent fixes the code instead of weakening the test. That needs a hook, because a static rule can't depend on the lock. After the fix, the skill runs the other tests. For each existing test that fails: if the issue says what it expects is wrong, it changes only that expectation, keeps all its checks and quotes the issue; if its change broke the test, it fixes the code; otherwise it leaves the test failing, finishes the rest and explains, so a person decides. Only the issue can justify changing a test, not the docs: when a test and the docs disagree, only a person knows which is stale. The automatic CI fix follows the same rule. It gets the issues the PR closes, with text only from people with write access, and leaves alone a test the PR left failing. Before this, an unattended run stopped to ask and nobody answered (Phase 7). A lock from another branch is ignored, so one left behind blocks nothing; an empty one still locks, and so does any lock in detached HEAD (a rebase or bisect). The hook covers only the file tools (Edit, Write, NotebookEdit), not Bash, and Claude runs in GitHub Actions have no hooks, so there the skill only writes the test first. A CI check that the new tests fail on `main` is left for later, to decide after trying the skill on a practice bug: no common CI setup does it, only benchmarks such as SWE-bench ("FAIL_TO_PASS" tests).
 - **REVIEW.md** is the review policy: three passes (bugs, security, match with acceptance criteria), what counts as Important versus a nit, at most 5 nits, and what to skip. Copilot code review reads it automatically. CodeRabbit and the Claude Code Action don't: list it in `.coderabbit.yaml` under `knowledge_base.code_guidelines.filePatterns`, and name it in the Claude review prompt.
 - **Skills** are repeatable workflows the agent pulls in when relevant. `write-issue` runs only when you call it.
 - **`.mcp.json`** holds GitHub's MCP server and your custom server. GitHub's is the hosted one (the dev container has no Docker), with a read-only fine-grained token from `GITHUB_MCP_TOKEN`, a few toolsets, and read-only mode (no merge or other write tool) (#70). Lockdown mode, which hides content from people without push access, stays off: it hid CodeRabbit's reviews, and `get_review_comments` failed on any PR with an inline comment from Claude's review. `claude -p` and the Claude Code Action load `.mcp.json` without asking, so the Claude jobs in GitHub Actions pass `--strict-mcp-config`: a server from `.mcp.json` would run in a job that holds the Claude token.
-- **Dev container** starts from Anthropic's reference container. Its default-deny firewall is what makes unattended runs reasonable, and it's the only place to skip permission prompts. Claude Code's built-in sandbox isn't used: it doesn't run on native Windows. In WSL you can turn it on for yourself with `/sandbox`.
+- **Dev container** starts from Anthropic's reference container. Its default-deny firewall is what makes unattended runs reasonable, and it's the only place to skip permission prompts. It runs an init process (`init: true`): without one, a dev server that a test run stopped stays a zombie, and the next Vite start refuses to run (#78). Claude Code's built-in sandbox isn't used: it doesn't run on native Windows. In WSL you can turn it on for yourself with `/sandbox`.
 
 ## Workflows
 
@@ -132,7 +132,7 @@ Both loops send work back to an agent, not to you. You see a PR once CI is green
 | Flow | Trigger | Agent | You |
 | --- | --- | --- | --- |
 | Dependency update | Renovate opens an upgrade PR (weekly) | If CI fails, Claude adapts the code when you ask with `@claude`; no automatic fix or review on Renovate PRs | Comment `@claude` with the failure if CI fails; approve and merge |
-| Visual change | Someone files the "visual change" form; you add the `agent:build` label | Claude edits copy or styles and adds before/after screenshots | Check the screenshots, merge |
+| Visual change | Someone files the "visual change" form; you add the `agent:build` label | Claude edits copy or styles. Screenshots come from CI once GitHub lets bots upload images (see "Screenshots" under Setup traps) | Run `/screenshot-ui` on the branch, check the screenshots, merge |
 
 **Always on, no AI:** CodeQL, secret scanning and Dependabot alerts.
 
@@ -161,8 +161,9 @@ Both loops send work back to an agent, not to you. You see a PR once CI is green
   - `check`: no secrets. Applies Claude's changes, runs codegen and format, then lint, typecheck and the unit tests, and reports them in Claude's reply.
   - `publish`: the App's token, and no Claude or install. Applies the patch, refuses agent config, `.github/`, symlinks and submodules, and stops if the branch moved. Then commits, pushes and replies.
 
-  Claude Code's sandbox can't start on GitHub's runners (nested user namespaces are blocked), and the secret scrub (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`) hides secrets and `sudo` from commands but not the files later steps run, so neither is used; both were tested on a runner in #51. A canary test there, with the work and review jobs' settings, confirmed that Claude's file tools can't reach a secret in its environment or outside the workspace, through `/proc`, symlinks, Grep or Glob. Until the `screenshot-ui` skill exists (Phase 6), add the screenshots for UI PRs by hand.
-- **Screenshots:** CI can't paste images into a PR comment. Upload them as a workflow artifact and link it, or commit them to a `screenshots` branch.
+  Claude Code's sandbox can't start on GitHub's runners (nested user namespaces are blocked), and the secret scrub (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`) hides secrets and `sudo` from commands but not the files later steps run, so neither is used; both were tested on a runner in #51. A canary test there, with the work and review jobs' settings, confirmed that Claude's file tools can't reach a secret in its environment or outside the workspace, through `/proc`, symlinks, Grep or Glob.
+- **Screenshots:** CI can't put images in a PR comment yet. `gh pr comment --attach` (gh 2.99 and later) uploads them, but GitHub's upload endpoint refuses App installation tokens and `GITHUB_TOKEN`, which GitHub calls intended for now ([cli/cli#14309](https://github.com/cli/cli/issues/14309)). A personal token, an assets branch or repo, and artifact links were weighed and dropped: wait for GitHub. Until then, run `/screenshot-ui` locally on a UI PR's branch; it attaches the images with your own login once you agree.
+- **Turn limits:** the Claude Code Action fails a finished run when `num_turns` exceeds `--max-turns`, but it counts every tool result, while Claude Code's limit counts model rounds ([anthropics/claude-code-action#1795](https://github.com/anthropics/claude-code-action/issues/1795)). Parallel reads pushed a plan past 30 and lost it, so the CI limits are doubled (#43, #77). Lower them once the action is fixed.
 - **Schedules:** GitHub disables scheduled workflows after 60 days without repo activity.
 - **Copilot PRs** (optional comparison): workflows don't run on Copilot's pushes until you click "Approve and run workflows", and your approval of a Copilot PR doesn't count.
 
@@ -200,6 +201,7 @@ Repo-wide PR settings (**Settings → General → Pull Requests**):
 - **A PR can't rewrite its own review rules.** See "Review rules" under Setup traps. Copilot reads its instructions from the PR's own branch, so check every PR that touches AGENTS.md or REVIEW.md yourself.
 - **Scoped credentials.** The GitHub App has Contents, Pull requests and Issues write on this repo only, and no Workflows permission, so GitHub refuses its pushes to workflow files. Its tokens last an hour. Secrets live in GitHub environments limited to `main`, never in the container image. Treat the Claude OAuth token and the App's private key like passwords.
 - **Public logs.** Actions logs on a public repo are public. Leave the action's `show_full_output` off.
+- **Test data stays local.** The e2e tests and `pnpm screenshot` write to the database, so both refuse a `DATABASE_URL` whose host, as pg reads it, isn't local.
 - **Isolation.** Skip permission prompts only inside the dev container, as a non-root user. In CI, Claude runs no commands at all, and the branch's code runs only in jobs with no secrets (see "Agent commands in CI").
 - **Cost and loop limits.** `--max-turns` on every headless run, at most one automatic CI-fix attempt per PR, and one automatic review per push, only after CI passes.
 
@@ -288,13 +290,17 @@ Four of the six product features. The other two, member table and run history pa
 
 - ✅ **You:** create a fine-grained GitHub token for this repo only. **Agent:** add the GitHub MCP server to `.mcp.json` with limited toolsets.
 - ✅ **Agent:** custom MCP server in `tools/mcp-dev` (add `tools/*` to `pnpm-workspace.yaml`) with `get_failed_ci_log` and `get_sync_run`. Optional: connect Sentry's MCP server.
-- [ ] **Agent:** `screenshot-ui` skill with Playwright, then the visual-change flow end to end.
+- ✅ **Agent:** `screenshot-ui` skill with Playwright (#76, #78). `pnpm screenshot` captures the pages a change affects, before (`origin/main`) and after, and the skill looks at them, checks the issue's acceptance criteria and attaches them to the PR with your login.
+- [ ] **Agent, once GitHub allows it:** the visual-change flow end to end, with screenshots on agent PRs from CI. Waits for GitHub to let App installation tokens upload images (see "Screenshots" under Setup traps).
 
-**Phase 7: Measure**
+**Phase 7: Measure** (done)
 
-- [ ] **You:** run the eval set on the same snapshot with the full setup.
-- [ ] **You:** compare against Phase 4's bare numbers; note where the setup didn't help.
-- [ ] Stretch: the `run-evals` workflow.
+- ✅ **You:** run the eval set on the same snapshot with the full setup (v1).
+- ✅ **You:** compare against Phase 4's bare numbers; note where the setup didn't help.
+- ✅ **Agent:** fix the agent files where v1 failed (#83, #84): tests in the dev container, and how `fix-bug` handles existing tests that fail. **You:** run every task once more with them (v2).
+- **Skipped:** a second v2 run per task. v2 is compared on each setup's first run.
+- **Dropped:** the `run-evals` workflow (see "Measurement").
+- **Next snapshot (v3):** new bare and full runs on a newer snapshot, with the Phase 6 tools back in full trials, #85 in the app, and what v2 showed in the agent files.
 
 **Phase 8: Write it up**
 
@@ -306,7 +312,9 @@ Four of the six product features. The other two, member table and run history pa
 Run the same 12 tasks with two setups, from the same snapshot of `main`, so only the agent setup changes.
 
 - **Bare** (Phase 4): no AGENTS.md, REVIEW.md, rules, skills, hooks or MCP, and no personal Claude config or memory.
-- **Full** (Phase 7): everything from this plan.
+- **Full** (Phase 7): everything from this plan. On the Phase 4 snapshot, full trials leave out the Phase 6 tools (`.mcp.json`, `tools/mcp-dev`, `screenshot-ui`): they need app code that snapshot doesn't have.
+
+**Versions.** Bare results depend only on the snapshot. Full results also depend on the agent files, so every result records both: the snapshot, and the version of the agent files (the last commit that changed a file full trials copy). New agent files on the same snapshot need only new full runs. A new snapshot needs new bare and full runs, and its results can't be compared with the old ones. Phase 7 has two full versions on one snapshot: v1, the setup after Phase 6, and v2, v1 plus the fixes from v1's failures.
 
 **Where the evals live.** Everything sits in the private repo `agents-review-evals`: task texts, patches, hidden tests, reference fixes, the snapshot commit, the runner and the results. Nothing from it goes into this repo, because an agent that can read a task's tests or fix can copy the answer.
 
@@ -335,13 +343,14 @@ Run the same 12 tasks with two setups, from the same snapshot of `main`, so only
 | Time | Minutes from start to finished change |
 | Tokens | From the run's output |
 
-Run each task twice per setup, because agent output varies, and report both "passed at least once" and "passed both times". It's a small sample, so present it as "on my task set", not a general claim. A clear finding where the setup didn't help is as useful as a win.
+Run each task twice per setup, because agent output varies, and report both "passed at least once" and "passed both times". It's a small sample, so present it as "on my task set", not a general claim. A clear finding where the setup didn't help is as useful as a win. v2 got one run per task, so it's compared on each setup's first run.
 
-**Stretch: evals in CI.** A `run-evals` workflow, triggered by a `run-evals` label on PRs that change AGENTS.md, REVIEW.md, skills or hooks. It builds a trial as above with the PR's agent config, runs the 3 bug tasks with `claude -p`, and grades them with the hidden tests. Three rules:
+**Dropped: evals in CI.** A `run-evals` workflow would have run the 3 bug tasks on PRs that change the agent files. It was dropped for two reasons:
 
-- It reads the private evals repo with a fine-grained token, and never prints task, patch or test contents: Actions logs here are public.
-- It uses the CLI, not the Claude Code Action, which loads `.claude/` from `main` and would test the old config.
-- Treat the result as a smoke test: 3 tasks and 1 run can't measure small changes.
+- It needs a token for the private evals repo in public CI, where any slip prints task contents to public logs.
+- 3 tasks and 1 run can't detect changes of the size Phase 7 saw: a change to the agent files moved one or two tasks.
+
+Run the trials locally instead, with the runner in the evals repo.
 
 ## Sources
 

@@ -13,6 +13,7 @@
   "dependencies": {
     "@agents-review/db": "workspace:*",
     "@agents-review/shared": "workspace:*",
+    "@graphql-yoga/plugin-csrf-prevention": "^4.1.1",
     "graphql": "catalog:",
     "graphql-yoga": "^6.0.1",
     "i18n-iso-countries": "^7.14.0"

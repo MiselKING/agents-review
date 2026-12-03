@@ -1,12 +1,11 @@
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
 import { readPort } from '@agents-review/shared/env';
 import { defineConfig, devices } from '@playwright/test';
 
-// Same ports as `pnpm dev`: load the repo-root .env (real env vars win).
-const envFile = fileURLToPath(new URL('../../.env', import.meta.url));
-if (existsSync(envFile)) process.loadEnvFile(envFile);
+import { appServers, loadRepoEnv, requireLocalDatabase, webDir } from './playwright.servers';
+
+// Same ports as `pnpm dev`.
+loadRepoEnv();
+requireLocalDatabase();
 
 const webPort = readPort('WEB_PORT');
 const apiPort = readPort('API_PORT');
@@ -24,17 +23,6 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // Playwright starts the API and the web app itself, or reuses running ones locally.
-  webServer: [
-    {
-      command: 'pnpm --filter @agents-review/api start',
-      url: `http://localhost:${apiPort}/graphql`,
-      reuseExistingServer: !isCI,
-    },
-    {
-      command: 'pnpm dev',
-      url: `http://localhost:${webPort}`,
-      reuseExistingServer: !isCI,
-    },
-  ],
+  // Never reused: a server already on the port could be serving other code. Stop `pnpm dev` instead.
+  webServer: appServers({ appDir: webDir, apiPort, webPort, reuse: false }),
 });

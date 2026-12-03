@@ -4,6 +4,8 @@
 
 # Dependencies and build output
 node_modules/
+# pnpm's store, which pnpm puts in the repo when it's on another disk than home (the dev container)
+/.pnpm-store/
 dist/
 build/
 .turbo/
@@ -14,6 +16,9 @@ coverage/
 test-results/
 playwright-report/
 blob-report/
+# pnpm screenshot: the images, and the base commit's checkout for "before"
+/screenshots/
+/.screenshot-base/
 
 # Claude Code: personal settings and worktrees
 .claude/settings.local.json
