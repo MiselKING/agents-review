@@ -65,6 +65,8 @@ Screenshots of the pages your change affects, before (`origin/main`) and after (
 
 Stop: `Ctrl+C`, then `docker compose stop`. Tests and other commands are in [AGENTS.md](AGENTS.md#commands).
 
+Stop `pnpm dev` (`Ctrl+C`) before `pnpm test:e2e`: the e2e run starts its own API and web app on the same ports and stops if they're busy.
+
 ## Dev container (optional)
 Use it when Claude should work on its own, without you approving each step, for example a long task or a batch of test runs. Claude then works in a sealed-off container with a firewall and only the tokens you paste in. For everyday development you don't need it.
 

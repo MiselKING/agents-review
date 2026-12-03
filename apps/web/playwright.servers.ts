@@ -44,7 +44,8 @@ export function appServers({
     },
     {
       name: `${name}Web`,
-      command: 'pnpm dev',
+      // Vite refuses a second dev server per folder, which stops `pnpm screenshot` during `pnpm dev`.
+      command: 'pnpm dev --bypass-lock',
       cwd: appDir,
       env,
       url: `http://localhost:${webPort}`,

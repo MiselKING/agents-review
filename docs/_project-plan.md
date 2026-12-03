@@ -1,6 +1,6 @@
 # Agents-Driven Flow: Project Plan
 
-Nov 4, 2026 (updated Nov 30, 2026) · @Mishel
+Nov 4, 2026 (updated Dec 3, 2026) · @Mishel
 
 ## Goal
 
@@ -293,11 +293,14 @@ Four of the six product features. The other two, member table and run history pa
 - ✅ **Agent:** `screenshot-ui` skill with Playwright (#76, #78). `pnpm screenshot` captures the pages a change affects, before (`origin/main`) and after, and the skill looks at them, checks the issue's acceptance criteria and attaches them to the PR with your login.
 - [ ] **Agent, once GitHub allows it:** the visual-change flow end to end, with screenshots on agent PRs from CI. Waits for GitHub to let App installation tokens upload images (see "Screenshots" under Setup traps).
 
-**Phase 7: Measure**
+**Phase 7: Measure** (done)
 
-- ✅ **You:** run the eval set on the same snapshot with the full setup.
+- ✅ **You:** run the eval set on the same snapshot with the full setup (v1).
 - ✅ **You:** compare against Phase 4's bare numbers; note where the setup didn't help.
-- [ ] Stretch: the `run-evals` workflow.
+- ✅ **Agent:** fix the agent files where v1 failed (#83, #84): tests in the dev container, and how `fix-bug` handles existing tests that fail. **You:** run every task once more with them (v2).
+- **Skipped:** a second v2 run per task. v2 is compared on each setup's first run.
+- **Dropped:** the `run-evals` workflow (see "Measurement").
+- **Next snapshot (v3):** new bare and full runs on a newer snapshot, with the Phase 6 tools back in full trials, #85 in the app, and what v2 showed in the agent files.
 
 **Phase 8: Write it up**
 
@@ -309,7 +312,9 @@ Four of the six product features. The other two, member table and run history pa
 Run the same 12 tasks with two setups, from the same snapshot of `main`, so only the agent setup changes.
 
 - **Bare** (Phase 4): no AGENTS.md, REVIEW.md, rules, skills, hooks or MCP, and no personal Claude config or memory.
-- **Full** (Phase 7): everything from this plan.
+- **Full** (Phase 7): everything from this plan. On the Phase 4 snapshot, full trials leave out the Phase 6 tools (`.mcp.json`, `tools/mcp-dev`, `screenshot-ui`): they need app code that snapshot doesn't have.
+
+**Versions.** Bare results depend only on the snapshot. Full results also depend on the agent files, so every result records both: the snapshot, and the version of the agent files (the last commit that changed a file full trials copy). New agent files on the same snapshot need only new full runs. A new snapshot needs new bare and full runs, and its results can't be compared with the old ones. Phase 7 has two full versions on one snapshot: v1, the setup after Phase 6, and v2, v1 plus the fixes from v1's failures.
 
 **Where the evals live.** Everything sits in the private repo `agents-review-evals`: task texts, patches, hidden tests, reference fixes, the snapshot commit, the runner and the results. Nothing from it goes into this repo, because an agent that can read a task's tests or fix can copy the answer.
 
@@ -338,13 +343,14 @@ Run the same 12 tasks with two setups, from the same snapshot of `main`, so only
 | Time | Minutes from start to finished change |
 | Tokens | From the run's output |
 
-Run each task twice per setup, because agent output varies, and report both "passed at least once" and "passed both times". It's a small sample, so present it as "on my task set", not a general claim. A clear finding where the setup didn't help is as useful as a win.
+Run each task twice per setup, because agent output varies, and report both "passed at least once" and "passed both times". It's a small sample, so present it as "on my task set", not a general claim. A clear finding where the setup didn't help is as useful as a win. v2 got one run per task, so it's compared on each setup's first run.
 
-**Stretch: evals in CI.** A `run-evals` workflow, triggered by a `run-evals` label on PRs that change AGENTS.md, REVIEW.md, skills or hooks. It builds a trial as above with the PR's agent config, runs the 3 bug tasks with `claude -p`, and grades them with the hidden tests. Three rules:
+**Dropped: evals in CI.** A `run-evals` workflow would have run the 3 bug tasks on PRs that change the agent files. It was dropped for two reasons:
 
-- It reads the private evals repo with a fine-grained token, and never prints task, patch or test contents: Actions logs here are public.
-- It uses the CLI, not the Claude Code Action, which loads `.claude/` from `main` and would test the old config.
-- Treat the result as a smoke test: 3 tasks and 1 run can't measure small changes.
+- It needs a token for the private evals repo in public CI, where any slip prints task contents to public logs.
+- 3 tasks and 1 run can't detect changes of the size Phase 7 saw: a change to the agent files moved one or two tasks.
+
+Run the trials locally instead, with the runner in the evals repo.
 
 ## Sources
 
