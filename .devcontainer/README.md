@@ -29,7 +29,7 @@ Once per machine, for each developer.
      ```bash
      nvm install 26
      
-     curl -fsSL https://get.pnpm.io/install.sh | sh -
+     curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.23.0 sh -
      ```
      Close and reopen it again, then:
      ```bash

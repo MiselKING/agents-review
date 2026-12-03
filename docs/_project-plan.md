@@ -280,7 +280,7 @@ Four of the six product features. The other two, member table and run history pa
 
 **Phase 8: Write it up**
 
-- ✅ **Agent drafts, you edit:** README with architecture, how to run, and each workflow linked to a real PR it produced.
+- ✅ **Agent drafts, you edit:** README with architecture, how to run, and the workflows explained.
 
 ## Measurement
 
