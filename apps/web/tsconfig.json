@@ -18,6 +18,7 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "playwright.screenshot.config.ts",
-    "playwright.servers.ts"
+    "playwright.servers.ts",
+    "playwright.servers.test.ts"
   ]
 }
