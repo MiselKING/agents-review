@@ -14,7 +14,7 @@ Run from the repo root.
   - Database test (`*.db.test.ts`, needs Postgres up and migrated): add `--config vitest.db.config.ts`, e.g. `pnpm --filter ./apps/api exec vitest run --config vitest.db.config.ts src/sync-runs.db.test.ts`
 - Test all: `pnpm test`
 - Test database: `pnpm test:db` (needs Postgres up and migrated; reseeds customers and events)
-- E2E: `pnpm test:e2e` (needs Postgres up; Playwright starts the app itself)
+- E2E: `pnpm test:e2e` (needs Postgres up; Playwright starts the app itself, so stop `pnpm dev` first. If it says a port is already used, stop what runs there; don't turn on `reuseExistingServer`)
 - Lint + typecheck: `pnpm lint && pnpm typecheck`
 - Format: `pnpm format`
 - GraphQL codegen, after any change to the schema or to queries in `apps/web`: `pnpm codegen`

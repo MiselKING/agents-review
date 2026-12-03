@@ -23,6 +23,6 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // Playwright starts the API and the web app itself, or reuses running ones locally.
-  webServer: appServers({ appDir: webDir, apiPort, webPort, reuse: !isCI }),
+  // Never reused: a server already on the port could be serving other code. Stop `pnpm dev` instead.
+  webServer: appServers({ appDir: webDir, apiPort, webPort, reuse: false }),
 });
