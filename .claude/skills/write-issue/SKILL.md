@@ -62,7 +62,7 @@ Anything that fits no key goes in Notes, or for a visual change, in What should 
 
 1. **Pick the form** from the first key: `feature:`, `bug:` or `visual:`. Without one, pick from the text, and ask if it could be more than one. If the notes describe more than one change, propose one issue per change.
 2. **Check for duplicates.** Run `gh issue list --state open --search "<key words>"`. If an open issue looks like the same thing, show it and ask how to go on.
-3. **Fill the fields.** Read the form and use each body field's `label` as a `### ` heading, in the form's order, with the answer under it. That's how GitHub renders a filed form, and the agents that triage and implement issues read them by these headings.
+3. **Fill the fields.** Read the form and use each body field's `label` as a `### ` heading, in the form's order, with the answer under it. That's how GitHub renders a filed form, and the agents that implement issues read them by these headings.
    - Fill fields from the notes and the user's answers. Ask about any required field (`required: true`) the notes don't cover, except acceptance criteria (below).
    - Acceptance criteria: a `- [ ]` checklist of outcomes someone can check, one per line, about behavior, not implementation. Keep the ones the user gave. If the notes don't cover them, propose criteria that follow from the notes, and when you show the draft, say which ones you proposed so the user can edit, remove or approve them.
    - Bugs: never invent what happened, the steps to reproduce or the expected behavior; ask. Describe what the user sees. Add a suspected cause only if the user gave one, and mark it as a guess.

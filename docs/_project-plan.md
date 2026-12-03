@@ -48,7 +48,7 @@ Agents now cover the whole lifecycle, not just writing code. In Anthropic's 2026
 | Plan | Turn an issue into a plan before any code | Plan mode locally; in GitHub, a plan on the issue (`agent:plan` label or `@claude plan`) that you approve with the `agent:build` label |
 | Build locally | Agent in a terminal, IDE open for review | Claude Code, with parallel sessions in git worktrees |
 | Delegate | Assign an issue, get a PR back | Label an issue `agent:build`; the agent opens a draft PR |
-| AI code review | First-pass review on every PR | Claude and CodeRabbit on every push, once CI passes |
+| AI code review | First-pass review on every PR | Claude on every push once CI passes; CodeRabbit too, once you approve the request |
 | Fix failing CI | Agent reads the failed step and pushes a fix | A diagnosis comment plus one fix attempt |
 | Dependency updates | Bot opens upgrade PRs, agent fixes the breaking ones | Renovate; an `@claude` comment on a breaking PR, since the automatic CI fix skips Renovate PRs |
 | Security review | Extra checks when sensitive paths change | A "Sensitive paths" checklist in REVIEW.md that every reviewer goes through when a PR changes `services/sync-worker/`, `.github/`, `.devcontainer/`, `.claude/`, agent config or config files |
@@ -68,7 +68,7 @@ agents-review/
 ├── CLAUDE.md                  # one line: @AGENTS.md
 ├── REVIEW.md                  # review rules for Claude, CodeRabbit and Copilot review
 ├── apps/
-│   ├── web/                   # React app (later: its own AGENTS.md + one-line CLAUDE.md)
+│   ├── web/                   # React app
 │   └── api/                   # GraphQL API
 ├── services/
 │   ├── sync-worker/
@@ -80,9 +80,7 @@ agents-review/
 ├── .claude/
 │   ├── settings.json          # permissions, hooks
 │   ├── hooks/                 # hook scripts in TypeScript, with tests
-│   ├── rules/                 # Claude-only path-scoped rules
-│   ├── skills/                # write-issue, fix-bug, write-tests, screenshot-ui, add-graphql-field
-│   └── agents/                # subagents (if we add any)
+│   └── skills/                # write-issue, fix-bug, write-tests, screenshot-ui, add-graphql-field
 ├── .githooks/                 # pre-commit and pre-push for every agent and person, with tests
 ├── .mcp.json                  # team-shared MCP servers
 ├── .coderabbit.yaml
@@ -97,12 +95,17 @@ agents-review/
 
 - **AGENTS.md** is the one rule file for every tool: commands, package boundaries, conventions, "never do" rules, definition of done. Keep it short. Claude Code reads AGENTS.md only when no CLAUDE.md exists, so the root CLAUDE.md imports it, and every nested AGENTS.md needs a one-line CLAUDE.md beside it. Copilot reads AGENTS.md natively, nested ones too. Add nested files and `.claude/rules/` only when a mistake repeats.
 - **Permissions** mirror AGENTS.md: deny what it says never to do, ask before what it says to ask about, allow the project checks. Agent config (AGENTS.md, CLAUDE.md, REVIEW.md, `.claude/`, `.githooks/`) is `ask` on your machine, so you can approve an edit. In the dev container, where nobody watches, a managed settings file baked into the image denies it. Only `deny` rules also cover shell writes such as `>>` redirects; `ask` rules cover only the file tools.
-- **Hooks** enforce, because instructions are only context. They are TypeScript files run directly by Node, so they work on Windows and in the dev container. The Claude runs in GitHub Actions turn them off (see "Agent commands in CI"). Today there are three:
+- **Hooks** enforce, because instructions are only context. They are TypeScript files run directly by Node, so they work on Windows and in the dev container. The Claude runs in GitHub Actions turn them off (see "Agent commands in CI" under [Setup traps](#setup-traps)). Today there are three:
   - Before each edit, the test lock refuses edits to test files while `.test-lock` exists (see "Failing test first").
   - After each edit, oxfmt formats the edited file, then Oxlint lints it.
   - Before Claude finishes, lint and typecheck must pass when the working tree has changes. The hook blocks once, then lets Claude stop with a warning, so it can't loop. `--max-turns` is the real limit in headless runs. Tests and codegen aren't checked here: Stop fires after every reply, also mid-task, when a failing test can be on purpose.
 - **Git hooks** (`.githooks/`) run for every agent and person, however the commit or push was started: `pre-commit` refuses commits on `main`, and `pre-push` refuses pushes to `main`. They stay instant on purpose: the definition of done runs in CI, which is the real gate together with the rulesets, so there's no reason to skip them. `pnpm install` turns them on through the `prepare` script; an existing checkout runs `pnpm run prepare` once, since `pnpm install` skips it when nothing changed.
-- **Failing test first** (Phase 5, #68): the `fix-bug` skill writes a test that reproduces the bug, shows it failing, then writes the branch name into a gitignored `.test-lock` in the repo root. While the lock exists, a PreToolUse hook blocks edits to test files, test helpers (`src/test/`), test configs, the `package.json` and `turbo.json` files whose scripts run the tests, and the lock itself, so the agent fixes the code instead of weakening the test. That needs a hook, because a static rule can't depend on the lock. After the fix, the skill runs the other tests. For each existing test that fails: if the issue says what it expects is wrong, it changes only that expectation, keeps all its checks and quotes the issue; if its change broke the test, it fixes the code; otherwise it leaves the test failing, finishes the rest and explains, so a person decides. Only the issue can justify changing a test, not the docs: when a test and the docs disagree, only a person knows which is stale. The automatic CI fix follows the same rule. It gets the issues the PR closes, with text only from people with write access, and leaves alone a test the PR left failing. Before this, an unattended run stopped to ask and nobody answered (Phase 7). A lock from another branch is ignored, so one left behind blocks nothing; an empty one still locks, and so does any lock in detached HEAD (a rebase or bisect). The hook covers only the file tools (Edit, Write, NotebookEdit), not Bash, and Claude runs in GitHub Actions have no hooks, so there the skill only writes the test first. A CI check that the new tests fail on `main` is left for later, to decide after trying the skill on a practice bug: no common CI setup does it, only benchmarks such as SWE-bench ("FAIL_TO_PASS" tests).
+- **Failing test first** (Phase 5, #68): the `fix-bug` skill makes the agent fix the code instead of weakening the test.
+  - **The lock:** the skill writes a test that reproduces the bug, shows it failing, then writes the branch name into a gitignored `.test-lock` in the repo root. While the lock exists, a PreToolUse hook blocks edits to test files, test helpers (`src/test/`), test configs, the `package.json` and `turbo.json` files whose scripts run the tests, and the lock itself. That needs a hook, because a static rule can't depend on the lock.
+  - **Lock edge cases:** a lock from another branch is ignored, so one left behind blocks nothing; an empty one still locks, and so does any lock in detached HEAD (a rebase or bisect).
+  - **Other failing tests:** after the fix, the skill runs the other tests. For each one that fails: if the issue says what it expects is wrong, it changes only that expectation, keeps all its checks and quotes the issue; if its change broke the test, it fixes the code; otherwise it leaves the test failing, finishes the rest and explains, so a person decides. Before this, an unattended run stopped to ask and nobody answered (Phase 7).
+  - **Only the issue justifies changing a test,** not the docs: when a test and the docs disagree, only a person knows which is stale. The automatic CI fix follows the same rule. It gets the issues the PR closes, with text only from people with write access, and leaves alone a test the PR left failing.
+  - **Limits:** the hook covers only the file tools (Edit, Write, NotebookEdit), not Bash, and Claude runs in GitHub Actions have no hooks, so there the skill only writes the test first. A CI check that the new tests fail on `main` was dropped (Phase 5): no common CI setup does it, only benchmarks such as SWE-bench ("FAIL_TO_PASS" tests).
 - **REVIEW.md** is the review policy: three passes (bugs, security, match with acceptance criteria), what counts as Important versus a nit, at most 5 nits, and what to skip. Copilot code review reads it automatically. CodeRabbit and the Claude Code Action don't: list it in `.coderabbit.yaml` under `knowledge_base.code_guidelines.filePatterns`, and name it in the Claude review prompt.
 - **Skills** are repeatable workflows the agent pulls in when relevant. `write-issue` runs only when you call it.
 - **`.mcp.json`** holds GitHub's MCP server and your custom server. GitHub's is the hosted one (the dev container has no Docker), with a read-only fine-grained token from `GITHUB_MCP_TOKEN`, a few toolsets, and read-only mode (no merge or other write tool) (#70). Lockdown mode, which hides content from people without push access, stays off: it hid CodeRabbit's reviews, and `get_review_comments` failed on any PR with an inline comment from Claude's review. `claude -p` and the Claude Code Action load `.mcp.json` without asking, so the Claude jobs in GitHub Actions pass `--strict-mcp-config`: a server from `.mcp.json` would run in a job that holds the Claude token.
@@ -123,49 +126,22 @@ Both loops send work back to an agent, not to you. You see a PR once CI is green
 | 1 | Issue opened | — | Draft it with `write-issue`, which uses the forms and asks for checkable acceptance criteria |
 | 2 | You add the `agent:build` label. For features, ask for a plan first: the `agent:plan` label or an `@claude plan` comment | Claude posts a plan (features), then builds from the approved plan, runs tests and pushes; a workflow step opens the draft PR | Features: read the plan, correct it in a comment, then add the label to approve |
 | 3 | CI fails | Claude reads the failed log and pushes one fix | Take over if it fails again |
-| 4 | CI passes | A draft PR is marked ready. On a ready PR, Claude reviews it against REVIEW.md and CodeRabbit is asked to review; if sensitive paths changed, both also go through REVIEW.md's security checklist | Read the reviews |
+| 4 | CI passes | A draft PR is marked ready. On a ready PR, Claude reviews it against REVIEW.md, and CodeRabbit is asked to review once you approve the request; if sensitive paths changed, both also go through REVIEW.md's security checklist | Approve or reject the CodeRabbit request; read the reviews |
 | 5 | You comment `@claude fix comments...` | Claude commits the requested changes to the same branch; once CI passes, both reviews run again on the new commits | Review and ask for changes |
-| 6 | You're done reviewing | — | Merge through your approval bypass (the PR is opened under your account, so you can't approve it). CI must be green |
+| 6 | You're done reviewing | — | Approve and merge: the App opened the PR, so your approval counts. A PR you opened yourself you merge through your admin bypass. CI must be green |
 
 **Side flows** (each joins the main flow at step 3)
 
 | Flow | Trigger | Agent | You |
 | --- | --- | --- | --- |
 | Dependency update | Renovate opens an upgrade PR (weekly) | If CI fails, Claude adapts the code when you ask with `@claude`; no automatic fix or review on Renovate PRs | Comment `@claude` with the failure if CI fails; approve and merge |
-| Visual change | Someone files the "visual change" form; you add the `agent:build` label | Claude edits copy or styles. Screenshots come from CI once GitHub lets bots upload images (see "Screenshots" under Setup traps) | Run `/screenshot-ui` on the branch, check the screenshots, merge |
+| Visual change | Someone files the "visual change" form; you add the `agent:build` label | Claude edits copy or styles. Screenshots come from CI once GitHub lets bots upload images (see "Screenshots" under [Setup traps](#setup-traps)) | Run `/screenshot-ui` on the branch, check the screenshots, merge |
 
 **Always on, no AI:** CodeQL, secret scanning and Dependabot alerts.
 
 **Optional: Copilot comparison.** Needs Copilot Pro at $10 for one month; GitHub paused the free trial in April 2026, and Copilot Free has neither the cloud agent nor PR review. Nothing else in the plan depends on it, and Copilot does nothing in the repo unless you subscribe and then assign it an issue or request its review. If you do it: run 2–3 of the same issues through the Copilot cloud agent, request Copilot review on about 5 PRs, and note where each tool beats Claude and how many of its review comments are real defects.
 
-**Setup traps** (work through these in Phase 4, and write down what you hit):
-
-- **Tokens:** never in one job together. Claude's jobs get the Claude OAuth token and a read-only `GITHUB_TOKEN` (the action's `github_token` input), so they can change nothing. Pushes, PRs and comments use your GitHub App's token (`actions/create-github-app-token`: it lasts an hour and is revoked when the job ends): pushes made with `GITHUB_TOKEN` start no workflows, an App's do. The App's private key lives in the `publish` environment and the OAuth token in the `claude` environment, both limited to `main`, so only jobs that name the environment get them (#51).
-- **Cache:** jobs started by comments, labels and `workflow_run` get read-only cache access by default (`cache-mode`), so a job that runs the branch's code can't poison `main`'s cache. Don't set `cache-mode: write` on them.
-- **Checkout credentials:** set `persist-credentials: false` on `actions/checkout` in every job that runs Claude or the branch's code; only `publish` keeps the App's token for its push. Checkout v7 saves `GITHUB_TOKEN` in a separate file linked with `includeIf`, and the action only clears files linked with `include.path`, so git pushes with `GITHUB_TOKEN` instead of the app token. Found on the first `@claude fix` push ([#38](https://github.com/MiselKING/agents-review/pull/38)): CI waited for "Approve workflows to run", and the review refused `github-actions[bot]`. Fetching without the token works because the repo is public.
-- **Workflow changes:** comment, label and `workflow_run` workflows always run as they are on `main`, also on a PR that changes them, so a workflow change can't be tested by its own PR. Review it yourself, and try risky parts on a throwaway branch (#51 tested the sandbox that way). The action's own Claude app token also only works when the workflow file matches `main` (#39–#41 got no answer and no review), one more reason the Claude jobs pass `github_token` instead.
-- **Opening the PR:** the `publish` job opens the draft PR with the App's token. A PR opened with `GITHUB_TOKEN` waits for you to click "Approve workflows to run". The App is the PR's author, so you can approve it normally.
-- **CI fix:** when CI fails, `after-ci.yml` calls `claude-work.yml` directly, with the failed jobs' logs collected before Claude starts. Earlier tries: Claude on `workflow_run` with the action's CI tools, which only load on PR and comment runs (#45–#46), then an `@claude` comment posted with a personal token. The loop guard: the App's reply carries a marker, and a later failure on the same PR finds it and stops, so there's one automatic fix per PR. It's checked twice: before the fix waits in the queue, and again when it starts, since fixes can queue behind each other. A skipped fix leaves no marker.
-- **Review trigger:** run the Claude review on `workflow_run` once CI passes (`after-ci.yml`), so no runner waits for CI, and a re-run that passes still gets a review. Until #51 it ran on `pull_request` and polled CI. On `workflow_run` the action has no PR: it offers no inline-comment tool and restores no config from the base branch. So Claude only reads and returns its review with `--json-schema`, and a separate job posts it as one PR review with inline comments. Nothing there installs or runs the PR's code, which would run with `main`'s permissions and cache. The same workflow marks a draft ready with the App's token, because an event caused by `GITHUB_TOKEN` starts no workflow. CI on a push by the App was started by the App, so the review lists the App's bot (the `APP_BOT_LOGIN` variable) in `allowed_bots`. Renovate isn't listed, so the review and the CI fix skip its PRs with a notice instead of failing (#64); for a fix, comment `@claude`, which runs as you. The posting job checks the PR's head again, so a push during the review gets no review of the older commit.
-- **Review permissions:** the generated review workflow has shipped with `pull-requests: read`, so reviews finished without posting. Only the job that posts needs write. The job Claude runs in stays read-only: Claude reads text other people wrote, and the action passes the job's token to Claude's process (#51).
-- **Review secrets:** Claude's process always holds the Claude OAuth token, so text it reads can try to make it copy the token into the review, which is public. A check on the output can't catch an encoded copy. So the review gets no Bash, its file tools refuse paths outside the workspace (`blockReadsOutsideWorkingDirectories`, a `Read(//proc/**)` deny, no symlinks in `pr-head/`), and it gets only text by people with write access plus earlier reviews by our bots, collected into `pr-context/` before Claude starts.
-- **Review rules:** a PR must not rewrite the rules it is reviewed by. On `workflow_run` the action restores nothing, so the review checks out `main` at the root and the PR into `pr-head/`, then removes every AGENTS.md, CLAUDE.md, REVIEW.md, `.mcp.json` and `.claude/` from `pr-head/`. Don't pass `pr-head/` with `--add-dir`: Claude Code loads skills, agents and plugin settings from added directories.
-- **Labels:** type labels say what an issue is (`feature`, `bug`, `visual-change`); `agent:` labels start Claude (`agent:plan`, `agent:build`). An issue form must never add an `agent:` label, because anyone can file one, and `claude-label.yml` checks that whoever added it has write access. `agent:plan` is removed when its run starts, so adding it again asks for a new plan.
-- **Plan gate:** the `agent:build` run must build from the approved plan, and only someone with write access can approve: the build first checks who added the label. Tell it in the prompt to read the issue's comments, and confirm on one feature that it does. The label approves the issue, its title, description and comments as they are at that moment, and the build may wait for another Claude run first. So `claude-label.yml` records at once a hash of the title and description as the label event carried them, and each comment's id and last edit, compared with the label event's own time, since that job starts a few seconds later. The build skips with a reply if one of them changed or was deleted after the label, or the label was removed; comments posted after the label are left out. A plan still being written when you label counts as changed, because a plan reply is an edit of an earlier "Working on it" comment.
-- **Review mentions:** GitHub runs PR review and diff-comment events as the PR's merge commit, with the PR's own copy of the workflow, and the `claude` and `publish` environments only allow `main`. So `claude-review-mention.yml` only signals; `claude-mention.yml` then starts on `main` (`workflow_run`), looks up the comment or review whose id the signal run carries in its name, and trusts nothing else from that run. The item must be by the person who triggered the run, on that PR, by someone with write access, mention `@claude`, and be posted in the 5 minutes before the run, so an old id can't be replayed. With the id, each of several `@claude` comments in one review is handled once.
-- **Queue:** all Claude runs on an issue or PR share one concurrency group with `queue: max`; by default a new waiting run replaces the one already waiting, which would drop a build. actionlint 1.7.12 doesn't know `queue` yet, so `.github/actionlint.yaml` ignores that one error.
-- **Patch hand-off:** the patch goes between jobs as a job output, read from one environment variable, and Linux refuses a single one over 128 KiB. Larger changes fail with "split the task".
-- **CodeRabbit:** it reviews as soon as you push and has no setting to wait for CI. Turn its automatic reviews off in `.coderabbit.yaml`; the review workflow comments `@coderabbitai review` once CI passes, with `CODERABBIT_REQUEST_TOKEN` (a person's fine-grained token, this repo only, Pull requests write): CodeRabbit ignored the same request from the App. The command works with automatic reviews off. Its docs don't say whether it takes commands from bots: if it ignores the App, use a personal token with only Pull requests write for that one comment. The open-source plan allows 1–10 reviews per hour, and command-started reviews count.
-- **Agent commands in CI:** code that runs in a job can read every secret of that job, not just its own step's: GitHub's runners give `sudo`, and the 2025 tj-actions attack read secrets from the runner's memory. Tests and project scripts run the branch's code, which Claude may have written after reading an issue anyone can open. So Claude runs no commands in a job that holds a secret, and `claude-work.yml` splits each run (#51):
-  - `work`: Claude reads and edits files with the OAuth token and a read-only `GITHUB_TOKEN`. No Bash, hooks or install; the agent rules come from `main`, including `.claude/` folders at any depth; the branch's symlinks are removed first, so Claude's file reads can't follow one out of the workspace; and its context holds only comments by people with write access and by the bots you installed.
-  - `check`: no secrets. Applies Claude's changes, runs codegen and format, then lint, typecheck and the unit tests, and reports them in Claude's reply.
-  - `publish`: the App's token, and no Claude or install. Applies the patch, refuses agent config, `.github/`, symlinks and submodules, and stops if the branch moved. Then commits, pushes and replies.
-
-  Claude Code's sandbox can't start on GitHub's runners (nested user namespaces are blocked), and the secret scrub (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`) hides secrets and `sudo` from commands but not the files later steps run, so neither is used; both were tested on a runner in #51. A canary test there, with the work and review jobs' settings, confirmed that Claude's file tools can't reach a secret in its environment or outside the workspace, through `/proc`, symlinks, Grep or Glob.
-- **Screenshots:** CI can't put images in a PR comment yet. `gh pr comment --attach` (gh 2.99 and later) uploads them, but GitHub's upload endpoint refuses App installation tokens and `GITHUB_TOKEN`, which GitHub calls intended for now ([cli/cli#14309](https://github.com/cli/cli/issues/14309)). A personal token, an assets branch or repo, and artifact links were weighed and dropped: wait for GitHub. Until then, run `/screenshot-ui` locally on a UI PR's branch; it attaches the images with your own login once you agree.
-- **Turn limits:** the Claude Code Action fails a finished run when `num_turns` exceeds `--max-turns`, but it counts every tool result, while Claude Code's limit counts model rounds ([anthropics/claude-code-action#1795](https://github.com/anthropics/claude-code-action/issues/1795)). Parallel reads pushed a plan past 30 and lost it, so the CI limits are doubled (#43, #77). Lower them once the action is fixed.
-- **Schedules:** GitHub disables scheduled workflows after 60 days without repo activity.
-- **Copilot PRs** (optional comparison): workflows don't run on Copilot's pushes until you click "Approve and run workflows", and your approval of a Copilot PR doesn't count.
+What the workflow setup ran into, and how each is handled: see [Setup traps](#setup-traps).
 
 ## Guardrails
 
@@ -179,7 +155,7 @@ A public repo with agents that write code is an attack surface.
 | main - approval | `main` | Require 1 approval | Repository admin, for pull requests only |
 | No force pushes | All branches except `renovate/**/*` | No force pushes | None |
 
-You can't approve your own PRs, so you merge them through the bypass in the second ruleset, while the first still requires CI. Renovate's PRs you approve, then merge. Renovate is excluded from the third ruleset because it rebuilds its branches on top of `main`.
+You can't approve your own PRs, so you merge them through the bypass in the second ruleset, while the first still requires CI. PRs opened by the App or Renovate you approve, then merge. Renovate is excluded from the third ruleset because it rebuilds its branches on top of `main`.
 
 <details>
 <summary>Screenshots of the GitHub settings</summary>
@@ -198,11 +174,11 @@ Repo-wide PR settings (**Settings → General → Pull Requests**):
 **The other rules:**
 
 - **Only trusted people trigger agents.** Claude runs only for comments by people with write access, the `agent:plan` and `agent:build` labels, and CI failures on PRs from this repo; the action checks the actor's access too. `allowed_bots` lists only your App's bot, so CI on its pushes can be reviewed and fixed. Never `*`, and leave `allowed_non_write_users` off.
-- **A PR can't rewrite its own review rules.** See "Review rules" under Setup traps. Copilot reads its instructions from the PR's own branch, so check every PR that touches AGENTS.md or REVIEW.md yourself.
+- **A PR can't rewrite its own review rules.** See "Review rules" under [Setup traps](#setup-traps). Copilot reads its instructions from the PR's own branch, so check every PR that touches AGENTS.md or REVIEW.md yourself.
 - **Scoped credentials.** The GitHub App has Contents, Pull requests and Issues write on this repo only, and no Workflows permission, so GitHub refuses its pushes to workflow files. Its tokens last an hour. Secrets live in GitHub environments limited to `main`, never in the container image. Treat the Claude OAuth token and the App's private key like passwords.
 - **Public logs.** Actions logs on a public repo are public. Leave the action's `show_full_output` off.
 - **Test data stays local.** The e2e tests and `pnpm screenshot` write to the database, so both refuse a `DATABASE_URL` whose host, as pg reads it, isn't local.
-- **Isolation.** Skip permission prompts only inside the dev container, as a non-root user. In CI, Claude runs no commands at all, and the branch's code runs only in jobs with no secrets (see "Agent commands in CI").
+- **Isolation.** Skip permission prompts only inside the dev container, as a non-root user. In CI, Claude runs no commands at all, and the branch's code runs only in jobs with no secrets (see "Agent commands in CI" under [Setup traps](#setup-traps)).
 - **Cost and loop limits.** `--max-turns` on every headless run, at most one automatic CI-fix attempt per PR, and one automatic review per push, only after CI passes.
 
 ## Tools and cost
@@ -213,10 +189,10 @@ Everything costs $0 while the repo stays public, except the optional Copilot com
 | --- | --- | --- |
 | Main agent, local and headless | Claude Code | Your subscription's usage limits, so run evals in batches |
 | Agent workflows in GitHub | Claude Code Action with an OAuth token from `claude setup-token` | Uses your subscription, not API billing. Actions minutes are free on public repos with standard runners |
-| AI reviewer | CodeRabbit | Free on public repos. A workflow triggers each review after CI passes; 1–10 reviews per hour |
+| AI reviewer | CodeRabbit | Free on public repos. A workflow requests each review after CI passes, once you approve; 1–10 reviews per hour |
 | Security scanning | CodeQL, secret scanning with push protection, Dependabot alerts | Free on public repos |
 | Dependency updates | Renovate (Mend app) | Free |
-| GitHub tools for agents | GitHub MCP server, from its Docker image | Free; needs a fine-grained token |
+| GitHub tools for agents | GitHub MCP server, the hosted one | Free; needs a fine-grained token |
 | Cloud dev environment | GitHub Codespaces | 120 core-hours a month (60 hours on 2 cores) |
 | Local isolation | Docker + the dev container | Free |
 | Error monitoring (optional) | Sentry Developer plan + its hosted MCP server | Free for 1 user, 5k errors |
@@ -243,7 +219,7 @@ Eight phases, in order, with no fixed timeline. If time runs short, cut the cust
 - ✅ **Agent:** build the scaffold in plan mode. **You:** run every AGENTS.md command by hand and fix differences.
 - ✅ **Agent:** CI workflow. **You:** make `ci` a required check.
 
-**Phase 2: Environment and guardrails**
+**Phase 2: Environment and guardrails** (done)
 
 - ✅ **Agent drafts, you review:** dev container with the firewall allowlist adjusted for this repo.
 - ✅ **You:** open the same config in Codespaces once.
@@ -251,7 +227,7 @@ Eight phases, in order, with no fixed timeline. If time runs short, cut the cust
 - ✅ **You:** run one headless task in the container (`claude -p ... --max-turns ... --dangerously-skip-permissions`). Confirm it can run the full test suite and that an edit to AGENTS.md is denied.
 - ✅ **You:** draft the 12 eval tasks in the private repo `agents-review-evals`, before Phase 3 shows what the setup is good at.
 
-**Phase 3: Core product features, built locally**
+**Phase 3: Core product features, built locally** (done)
 
 Four of the six product features. The other two, member table and run history page, wait for Phase 4, so the GitHub automation is proven on real issues.
 
@@ -260,21 +236,21 @@ Four of the six product features. The other two, member table and run history pa
 - ✅ **You:** review and merge. Add `apps/web/AGENTS.md` and `.claude/rules/` only when a mistake repeats.
 - ✅ **Agent drafts, you review:** the `write-tests` and `add-graphql-field` skills, once there's a pattern to copy. No reviewer subagent: the Claude review and CodeRabbit on every PR already cover it.
 
-**Phase 4: GitHub automation**
+**Phase 4: GitHub automation** (done; the Copilot comparison wasn't done)
 
-- ✅ **You:** install the Claude GitHub app, run `claude setup-token`, store the token as a repo secret (Repository -> Settings -> Secrets and variables -> Actions -> New secret).
-- ✅ **You:** create fine-grained personal token for this repo (permissions: contents write and pull requests write) and store as second secret.
-- ✅ **Agent drafts, you review:** Claude Code Action workflows: `@claude`, the `agent` label to a draft PR, review after CI passes. Work through the setup traps.
+- ✅ **You:** install the Claude GitHub app, run `claude setup-token`, store the token as a repo secret (Repository -> Settings -> Secrets and variables -> Actions -> New secret). Phase 5 moved it to the `claude` environment.
+- ✅ **You:** create fine-grained personal token for this repo (permissions: contents write and pull requests write) and store as second secret. Phase 5 replaced it with the GitHub App.
+- ✅ **Agent drafts, you review:** Claude Code Action workflows: `@claude`, the `agent:build` label to a draft PR, review after CI passes. Work through the setup traps.
 - ✅ **You:** write REVIEW.md by hand. **Agent:** the step that restores REVIEW.md and every AGENTS.md before the Claude review.
 - ✅ **You:** install CodeRabbit (on their page, log in with GitHub and pick the repository), and assign a review seat to the App's bot in CodeRabbit's dashboard: it skips PRs opened by a bot without a seat, and agent PRs are opened by the App. Automatic reviews are off; the review workflow comments `@coderabbitai review` once CI passes. **Agent:** `.coderabbit.yaml` with REVIEW.md as a guideline file.
 - ✅ **You:** write the last 2 issues with `write-issue`: member table, run history page. The run history issue also adds the "Sync now" button, which the sync worker issue left out on purpose.
-- ✅ **Agent, through the main flow:** member table first, then run history page, one at a time. This is the plan-gate test: comment `@claude plan`, correct the plan, add the `agent` label, and confirm the build follows the approved plan. The CI-fix agent arrives in Phase 5, so when CI fails, comment `@claude` with the failure.
+- ✅ **Agent, through the main flow:** member table first, then run history page, one at a time. This is the plan-gate test: comment `@claude plan`, correct the plan, add the `agent:build` label, and confirm the build follows the approved plan. The CI-fix agent arrives in Phase 5, so when CI fails, comment `@claude` with the failure.
 - ✅ **You:** read the reviews and merge both. Fix the workflows, not the feature PR, when the automation is what failed.
 - ✅ **You:** once all six features are on `main`, record that commit as the eval snapshot and write the 3 eval bugs as patches, both in the evals repo. Never seed them on `main`.
 - ✅ **You:** start the bare eval runs on the snapshot in the background: your "before" numbers.
 - [ ] Optional, **you:** the Copilot comparison.
 
-**Phase 5: Self-healing and safety**
+**Phase 5: Self-healing and safety** (done)
 
 - ✅ **Agent drafts, you review:** CI-failure workflow: a diagnosis comment plus one fix attempt.
 - ✅ **You:** a GitHub App for pushes, PRs and comments (Contents, Pull requests and Issues: read and write; no Workflows). Two environments limited to `main`: `publish`, with the App's private key as the `APP_PRIVATE_KEY` secret and its Client ID as the `APP_CLIENT_ID` variable, and `claude`, with the `CLAUDE_CODE_OAUTH_TOKEN` secret. The repository variable `APP_BOT_LOGIN`: the App's slug, from its URL (`github.com/apps/<slug>`), plus `[bot]`; the display name can differ. **Agent:** move every Claude workflow onto it (#51). **You:** after the post-merge checks, delete the personal token and the repository-level `CLAUDE_CODE_OAUTH_TOKEN`.
@@ -284,14 +260,14 @@ Four of the six product features. The other two, member table and run history pa
 - **Dropped:** issue triage on open (#66). Claude would run only for people with write access, so only for your issues, which `write-issue` already shapes. Revisit if people outside the repo start filing issues.
 - **Dropped:** the weekly docs-sync workflow. Claude would reread every doc and the code behind it each week, which costs more as the repo grows, and it can't run commands to check what it reads. REVIEW.md already flags missing doc updates in the PR that causes them.
 - ✅ **Agent drafts, you review:** `fix-bug` skill and test-lock hook (#68). **You:** seed one extra bug (not an eval bug) and try it.
-- **Dropped:** Decide after that trial: the CI check that a bug PR's new tests fail on `main` and pass on the branch.
+- **Dropped** after that trial: the CI check that a bug PR's new tests fail on `main` and pass on the branch.
 
-**Phase 6: Tools and visual checks**
+**Phase 6: Tools and visual checks** (done, except the visual-change flow, which waits for GitHub)
 
 - ✅ **You:** create a fine-grained GitHub token for this repo only. **Agent:** add the GitHub MCP server to `.mcp.json` with limited toolsets.
 - ✅ **Agent:** custom MCP server in `tools/mcp-dev` (add `tools/*` to `pnpm-workspace.yaml`) with `get_failed_ci_log` and `get_sync_run`. Optional: connect Sentry's MCP server.
 - ✅ **Agent:** `screenshot-ui` skill with Playwright (#76, #78). `pnpm screenshot` captures the pages a change affects, before (`origin/main`) and after, and the skill looks at them, checks the issue's acceptance criteria and attaches them to the PR with your login.
-- [ ] **Agent, once GitHub allows it:** the visual-change flow end to end, with screenshots on agent PRs from CI. Waits for GitHub to let App installation tokens upload images (see "Screenshots" under Setup traps).
+- [ ] **Agent, once GitHub allows it:** the visual-change flow end to end, with screenshots on agent PRs from CI. Waits for GitHub to let App installation tokens upload images (see "Screenshots" under [Setup traps](#setup-traps)).
 
 **Phase 7: Measure** (done)
 
@@ -300,12 +276,11 @@ Four of the six product features. The other two, member table and run history pa
 - ✅ **Agent:** fix the agent files where v1 failed (#83, #84): tests in the dev container, and how `fix-bug` handles existing tests that fail. **You:** run every task once more with them (v2).
 - **Skipped:** a second v2 run per task. v2 is compared on each setup's first run.
 - **Dropped:** the `run-evals` workflow (see "Measurement").
-- **Next snapshot (v3):** new bare and full runs on a newer snapshot, with the Phase 6 tools back in full trials, #85 in the app, and what v2 showed in the agent files.
+- **Not started, next snapshot (v3):** new bare and full runs on a newer snapshot, with the Phase 6 tools back in full trials, #85 in the app, and what v2 showed in the agent files.
 
 **Phase 8: Write it up**
 
-- [ ] **Agent drafts, you edit:** README with architecture, how to run, and each workflow linked to a real PR it produced.
-- [ ] **You:** a short article: what you built, the numbers, the 5 most useful failures.
+- ✅ **Agent drafts, you edit:** README with architecture, how to run, and the workflows explained.
 
 ## Measurement
 
@@ -351,6 +326,41 @@ Run each task twice per setup, because agent output varies, and report both "pas
 - 3 tasks and 1 run can't detect changes of the size Phase 7 saw: a change to the agent files moved one or two tasks.
 
 Run the trials locally instead, with the runner in the evals repo.
+
+## Setup traps
+
+What the workflow setup ran into, and how each is handled now.
+
+- **Tokens:** never in one job together. Claude's jobs get the Claude OAuth token and a read-only `GITHUB_TOKEN` (the action's `github_token` input), so they can change nothing. Pushes, PRs and comments use your GitHub App's token (`actions/create-github-app-token`: it lasts an hour and is revoked when the job ends): pushes made with `GITHUB_TOKEN` start no workflows, an App's do. The App's private key lives in the `publish` environment and the OAuth token in the `claude` environment, both limited to `main`, so only jobs that name the environment get them (#51).
+- **Cache:** jobs started by comments, labels and `workflow_run` get read-only cache access by default (`cache-mode`), so a job that runs the branch's code can't poison `main`'s cache. Don't set `cache-mode: write` on them.
+- **Checkout credentials:** set `persist-credentials: false` on `actions/checkout` in every job that runs Claude or the branch's code; only `publish` keeps the App's token for its push. Checkout v7 saves `GITHUB_TOKEN` in a separate file linked with `includeIf`, and the action only clears files linked with `include.path`, so git pushes with `GITHUB_TOKEN` instead of the app token. Found on the first `@claude fix` push ([#38](https://github.com/MiselKING/agents-review/pull/38)): CI waited for "Approve workflows to run", and the review refused `github-actions[bot]`. Fetching without the token works because the repo is public.
+- **Workflow changes:** comment, label and `workflow_run` workflows always run as they are on `main`, also on a PR that changes them, so a workflow change can't be tested by its own PR. Review it yourself, and try risky parts on a throwaway branch (#51 tested the sandbox that way). The action's own Claude app token also only works when the workflow file matches `main` (#39–#41 got no answer and no review), one more reason the Claude jobs pass `github_token` instead.
+- **Opening the PR:** the `publish` job opens the draft PR with the App's token. A PR opened with `GITHUB_TOKEN` waits for you to click "Approve workflows to run". The App is the PR's author, so you can approve it normally.
+- **CI fix:** when CI fails, `after-ci.yml` calls `claude-work.yml` directly, with the failed jobs' logs collected before Claude starts. Earlier tries: Claude on `workflow_run` with the action's CI tools, which only load on PR and comment runs (#45–#46), then an `@claude` comment posted with a personal token. The loop guard: the App's reply carries a marker, and a later failure on the same PR finds it and stops, so there's one automatic fix per PR. It's checked twice: before the fix waits in the queue, and again when it starts, since fixes can queue behind each other. A skipped fix leaves no marker.
+- **Review trigger:** run the Claude review on `workflow_run` once CI passes (`after-ci.yml`), so no runner waits for CI, and a re-run that passes still gets a review. Until #51 it ran on `pull_request` and polled CI.
+  - **Posting:** on `workflow_run` the action has no PR: it offers no inline-comment tool and restores no config from the base branch. So Claude only reads and returns its review with `--json-schema`, and a separate job posts it as one PR review with inline comments. Nothing there installs or runs the PR's code, which would run with `main`'s permissions and cache. The posting job checks the PR's head again, so a push during the review gets no review of the older commit.
+  - **Draft to ready:** the same workflow marks a draft ready with the App's token, because an event caused by `GITHUB_TOKEN` starts no workflow.
+  - **Bots:** CI on a push by the App was started by the App, so the review lists the App's bot (the `APP_BOT_LOGIN` variable) in `allowed_bots`. Renovate isn't listed, so the review and the CI fix skip its PRs with a notice instead of failing (#64); for a fix, comment `@claude`, which runs as you.
+- **Review permissions:** the generated review workflow has shipped with `pull-requests: read`, so reviews finished without posting. Only the job that posts needs write. The job Claude runs in stays read-only: Claude reads text other people wrote, and the action passes the job's token to Claude's process (#51).
+- **Review secrets:** Claude's process always holds the Claude OAuth token, so text it reads can try to make it copy the token into the review, which is public. A check on the output can't catch an encoded copy. So the review gets no Bash, its file tools refuse paths outside the workspace (`blockReadsOutsideWorkingDirectories`, a `Read(//proc/**)` deny, no symlinks in `pr-head/`), and it gets only text by people with write access plus earlier reviews by our bots, collected into `pr-context/` before Claude starts.
+- **Review rules:** a PR must not rewrite the rules it is reviewed by. On `workflow_run` the action restores nothing, so the review checks out `main` at the root and the PR into `pr-head/`, then removes every AGENTS.md, CLAUDE.md, REVIEW.md, `.mcp.json` and `.claude/` from `pr-head/`. Don't pass `pr-head/` with `--add-dir`: Claude Code loads skills, agents and plugin settings from added directories.
+- **Labels:** type labels say what an issue is (`feature`, `bug`, `visual-change`); `agent:` labels start Claude (`agent:plan`, `agent:build`). An issue form must never add an `agent:` label, because anyone can file one, and `claude-label.yml` checks that whoever added it has write access. `agent:plan` is removed when its run starts, so adding it again asks for a new plan.
+- **Plan gate:** the `agent:build` run must build from the approved plan, and only someone with write access can approve: the build first checks who added the label. The prompt tells it to read the issue's comments, which Phase 4 confirmed it does.
+  - **What the label approves:** the issue, its title, description and comments as they are at that moment, and the build may wait for another Claude run first. So `claude-label.yml` records at once a hash of the title and description as the label event carried them, and each comment's id and last edit, compared with the label event's own time, since that job starts a few seconds later. The build skips with a reply if one of them changed or was deleted after the label, or the label was removed; comments posted after the label are left out. A plan still being written when you label counts as changed, because a plan reply is an edit of an earlier "Working on it" comment.
+- **Review mentions:** GitHub runs PR review and diff-comment events as the PR's merge commit, with the PR's own copy of the workflow, and the `claude` and `publish` environments only allow `main`. So `claude-review-mention.yml` only signals; `claude-mention.yml` then starts on `main` (`workflow_run`), looks up the comment or review whose id the signal run carries in its name, and trusts nothing else from that run. The item must be by the person who triggered the run, on that PR, by someone with write access, mention `@claude`, and be posted in the 5 minutes before the run, so an old id can't be replayed. With the id, each of several `@claude` comments in one review is handled once.
+- **Queue:** all Claude runs on an issue or PR share one concurrency group with `queue: max`; by default a new waiting run replaces the one already waiting, which would drop a build. actionlint 1.7.12 doesn't know `queue` yet, so `.github/actionlint.yaml` ignores that one error.
+- **Patch hand-off:** the patch goes between jobs as a job output, read from one environment variable, and Linux refuses a single one over 128 KiB. Larger changes fail with "split the task".
+- **CodeRabbit:** it reviews as soon as you push and has no setting to wait for CI. Turn its automatic reviews off in `.coderabbit.yaml`; once CI passes and Claude's review is posted, `after-ci.yml` comments `@coderabbitai review`. The command works with automatic reviews off. CodeRabbit ignored the request from the App, so the comment uses `CODERABBIT_REQUEST_TOKEN`, your fine-grained token for this repo only with Pull requests write. It lives in the `coderabbit` environment (limited to `main`, you as required reviewer, "Prevent self-review" off), so each request waits for your approval and you can skip a review by rejecting it. The open-source plan allows 1–10 reviews per hour, and command-started reviews count.
+- **Agent commands in CI:** code that runs in a job can read every secret of that job, not just its own step's: GitHub's runners give `sudo`, and the 2025 tj-actions attack read secrets from the runner's memory. Tests and project scripts run the branch's code, which Claude may have written after reading an issue anyone can open. So Claude runs no commands in a job that holds a secret, and `claude-work.yml` splits each run (#51):
+  - `work`: Claude reads and edits files with the OAuth token and a read-only `GITHUB_TOKEN`. No Bash, hooks or install; the agent rules come from `main`, including `.claude/` folders at any depth; the branch's symlinks are removed first, so Claude's file reads can't follow one out of the workspace; and its context holds only comments by people with write access and by the bots you installed.
+  - `check`: no secrets. Applies Claude's changes, runs codegen and format, then lint, typecheck and the unit tests, and reports them in Claude's reply.
+  - `publish`: the App's token, and no Claude or install. Applies the patch, refuses agent config, `.github/`, symlinks and submodules, and stops if the branch moved. Then commits, pushes and replies.
+
+  Claude Code's sandbox can't start on GitHub's runners (nested user namespaces are blocked), and the secret scrub (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`) hides secrets and `sudo` from commands but not the files later steps run, so neither is used; both were tested on a runner in #51. A canary test there, with the work and review jobs' settings, confirmed that Claude's file tools can't reach a secret in its environment or outside the workspace, through `/proc`, symlinks, Grep or Glob.
+- **Screenshots:** CI can't put images in a PR comment yet. `gh pr comment --attach` (gh 2.99 and later) uploads them, but GitHub's upload endpoint refuses App installation tokens and `GITHUB_TOKEN`, which GitHub calls intended for now ([cli/cli#14309](https://github.com/cli/cli/issues/14309)). A personal token, an assets branch or repo, and artifact links were weighed and dropped: wait for GitHub. Until then, run `/screenshot-ui` locally on a UI PR's branch; it attaches the images with your own login once you agree.
+- **Turn limits:** the Claude Code Action fails a finished run when `num_turns` exceeds `--max-turns`, but it counts every tool result, while Claude Code's limit counts model rounds ([anthropics/claude-code-action#1795](https://github.com/anthropics/claude-code-action/issues/1795)). Parallel reads pushed a plan past 30 and lost it, so the CI limits are doubled (#43, #77). Lower them once the action is fixed.
+- **Schedules:** GitHub disables scheduled workflows after 60 days without repo activity.
+- **Copilot PRs** (optional comparison): workflows don't run on Copilot's pushes until you click "Approve and run workflows", and your approval of a Copilot PR doesn't count.
 
 ## Sources
 
