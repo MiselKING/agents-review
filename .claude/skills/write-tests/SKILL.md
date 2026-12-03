@@ -29,7 +29,7 @@ Paths are relative to the package directory.
 
 Without `--config vitest.db.config.ts`, a database test file is excluded and Vitest exits with "No test files found".
 
-Database and e2e tests need Postgres up and migrated (`docker compose up -d && pnpm db:migrate`). Playwright starts the API and the web app itself and stops if their ports are busy: stop `pnpm dev` first. If Chromium is missing, run `pnpm test:e2e` once; it installs it. In GitHub Actions agent runs there is no Postgres or browser: run unit tests only and leave the rest to CI.
+Database and e2e tests need Postgres up and migrated (`docker compose up -d && pnpm db:migrate`). Playwright starts the API and the web app itself and stops if their ports are busy: stop `pnpm dev` first. If Chromium is missing, run `pnpm test:e2e` once; it installs it. In GitHub Actions runs you can't run commands: write the tests and leave running them to CI.
 
 ## Unit tests
 
