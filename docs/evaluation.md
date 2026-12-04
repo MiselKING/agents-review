@@ -4,7 +4,7 @@ This repo is a small app built mostly by AI agents, with an agent setup around i
 
 **Short answer:** not on pass rate, on my 12 tasks. Claude solved about as many tasks without the setup as with it. What the setup changed is *how* runs fail:
 
-- **Context files fix hygiene, not reasoning.** A definition of done and a stop hook removed every lint and format failure. They didn't help Claude solve a task it couldn't already solve.
+- **Context files fix hygiene, not reasoning.** A definition of done and two small hooks removed every lint and format failure. They didn't help Claude solve a task it couldn't already solve.
 - **Every guardrail costs some autonomy.** The test lock made Claude ask instead of silently rewriting tests. That's what I want in a reviewed PR, and it costs points in an unattended run.
 - **A wrong fact in an agent file costs more than a missing one.** Claude trusted the setup over what it could check itself.
 - **Without the evals I'd have believed the setup helped.** Used day to day, it felt better. The numbers showed where it did and where it didn't.
@@ -54,15 +54,15 @@ Bare task 09 got a third run (failed on lint). It's left out above to keep two r
 
 v2 fixed 2 of v1's 5 failing tasks (first run against first run) and broke none.
 
-**How much the numbers can say:** one task flipping moves a 12-run pass rate by 8 points, and bare alone flipped on 3 tasks between its two runs (02, 05, 06). The gap between setups is inside that noise. What the runs do show clearly is the *kind* of failure, because every failed run has a cause I traced in the transcript.
+**How much the numbers can say:** one task flipping moves a 12-run pass rate by 8 points, and bare alone flipped on 4 tasks between its two runs (02, 05, 06, 09). The gap between setups is inside that noise. What the runs do show clearly is the *kind* of failure, because every failed run has a cause I traced in the transcript.
 
 ## What I found
 
 ### 1. The setup removed the cheap failures
 
-3 of 24 bare runs did the task right and failed only because Claude didn't run lint or format before finishing. No full run failed on that alone. AGENTS.md has a definition of done, and the stop hook won't let Claude finish while lint or typecheck fails.
+3 of 24 bare runs did the task right and failed only because Claude didn't run lint or format before finishing. No full run failed on that alone. AGENTS.md has a definition of done, one hook formats and lints every file Claude edits, and the stop hook sends Claude back once to fix lint or typecheck before it finishes.
 
-This is the part of the setup that works as intended, and it's the cheapest part: a short checklist and one hook.
+This is the part of the setup that works as intended, and it's the cheapest part: a short checklist and two hooks.
 
 ### 2. The guardrails added a new failure: stopping to ask
 
