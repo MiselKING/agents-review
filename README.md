@@ -6,6 +6,8 @@ A test project to learn how to build software with AI agents. Agents do most of 
 
 Full plan: [docs/_project-plan.md](docs/_project-plan.md). This README is the short version.
 
+Does the setup help? [Evaluation](docs/evaluation.md): 12 tasks run with and without it, and what changed.
+
 ## Highlights
 - Agents never merge. Rulesets on `main` require a PR, green CI and my approval.
 - In GitHub, Claude runs no commands in a job that holds a secret. Its edits are checked in a separate job without secrets ([CI and agent workflows](#ci-and-agent-workflows)).
