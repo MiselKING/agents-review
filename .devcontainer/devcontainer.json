@@ -12,14 +12,14 @@
   "features": {
     // No Corepack in Node 25+, so the feature installs pnpm itself.
     "ghcr.io/devcontainers/features/node:2": {
-      "version": "26",
+      "version": "26.14.0",
       "pnpmVersion": "12.18.0"
     },
     "ghcr.io/devcontainers/features/github-cli:1": {},
     // Chromium for Playwright, downloaded at image build so the firewall can stay closed.
     // Must match @playwright/test in pnpm-lock.yaml; after an upgrade, change it and rebuild.
     "./features/playwright": {
-      "version": "1.65.1"
+      "version": "1.65.2"
     }
   },
   // Tokens come from the environment of the terminal that runs `devcontainer up` or
