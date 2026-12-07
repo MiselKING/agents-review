@@ -27,8 +27,8 @@
     "@graphql-codegen/typescript-resolvers": "^7.0.1",
     "@types/node": "catalog:",
     "graphql": "catalog:",
-    "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009",
     "turbo": "^2.11.13",
     "typescript": "catalog:"
@@ -37,5 +37,5 @@
     "node": ">=26 <27",
     "pnpm": ">=12 <13"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.26.0"
 }
