@@ -1,11 +1,13 @@
 import { createDb } from '@agents-review/db';
+import { dbSchema } from '@agents-review/db/env';
 import { inRollback, type Tx } from '@agents-review/db/rollback';
+import { loadEnv } from '@agents-review/shared/env';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { at, graphqlClient } from './test/graphql.ts';
 import { createApi } from './yoga.ts';
 
-const { db, pool } = createDb();
+const { db, pool } = createDb(loadEnv(dbSchema).DATABASE_URL);
 afterAll(() => pool.end());
 
 /**

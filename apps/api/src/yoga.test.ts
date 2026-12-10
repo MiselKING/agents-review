@@ -1,9 +1,9 @@
 import { createDb } from '@agents-review/db';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { createApi } from './yoga.ts';
 
-// The pool only connects on the first query, and `hello` makes none.
+// The pool only connects on the first query: `hello` makes none, and the failing query is faked.
 const { db, pool } = createDb('postgres://unused@localhost:1/unused');
 afterAll(() => pool.end());
 
@@ -11,7 +11,11 @@ const ENDPOINT = 'http://localhost/graphql';
 const OTHER_SITE = 'https://evil.example';
 const ARCHIVE = 'mutation { archiveAudience(id: "1") { id } }';
 
-const request = (init: RequestInit = {}, url = ENDPOINT) => createApi(db).fetch(url, init);
+const request = (
+  init: RequestInit = {},
+  url = ENDPOINT,
+  options: Parameters<typeof createApi>[1] = {},
+) => createApi(db, options).fetch(url, init);
 
 it('answers the hello query', async () => {
   const response = await request({
@@ -22,6 +26,26 @@ it('answers the hello query', async () => {
 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ data: { hello: 'Hello from the API' } });
+});
+
+it('logs why a query failed, and tells the client nothing about it', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const query = vi.spyOn(pool, 'query').mockImplementation(() => {
+    throw new Error('terminating connection');
+  });
+  const response = await request({
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ query: '{ audiences { id } }' }),
+  });
+  const body = await response.text();
+  const lines = logged.mock.calls.flat();
+  logged.mockRestore();
+  query.mockRestore();
+
+  expect(lines).toContain('Query failed: terminating connection');
+  expect(body).toContain('Unexpected error.');
+  expect(body).not.toContain('terminating connection');
 });
 
 // A page on another site can send these without a CORS preflight, so they must never run an operation.
@@ -95,9 +119,34 @@ describe('requests that still work', () => {
     expect(await response.json()).toEqual({ data: { hello: 'Hello from the API' } });
   });
 
-  it('serves the GraphiQL page', async () => {
-    const response = await request({ headers: { accept: 'text/html' } });
+  it('serves the GraphiQL page when it is turned on', async () => {
+    const response = await request({ headers: { accept: 'text/html' } }, ENDPOINT, {
+      graphiql: true,
+    });
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toMatch(/^text\/html/);
+  });
+});
+
+describe('what the API shows besides GraphQL', () => {
+  it('serves no GraphiQL page unless it is turned on', async () => {
+    const response = await request({ headers: { accept: 'text/html' } });
+    expect(response.headers.get('content-type') ?? '').not.toMatch(/^text\/html/);
+    expect(await response.text()).not.toMatch(/graphiql/i);
+  });
+
+  it('answers any other path with a plain 404', async () => {
+    const response = await request(
+      { headers: { accept: 'text/html' } },
+      'http://localhost/anything',
+    );
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type') ?? '').not.toMatch(/^text\/html/);
+    expect(await response.text()).toBe('');
+  });
+
+  it('keeps the liveness check', async () => {
+    const response = await request({}, 'http://localhost/health');
+    expect(response.status).toBe(200);
   });
 });

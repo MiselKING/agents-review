@@ -2,18 +2,20 @@
 // accepts connections, so wait for it instead of failing on the first try.
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { requireEnv } from '@agents-review/shared/env';
+import { loadEnv } from '@agents-review/shared/env';
 import { Client } from 'pg';
 
+import { migrateSchema } from './env.ts';
 import { describeDatabaseUrl, findPortMismatch } from './url.ts';
 
 const TIMEOUT_MS = 30_000;
 const RETRY_MS = 1_000;
 
-const databaseUrl = requireEnv('DATABASE_URL');
+const env = loadEnv(migrateSchema);
+const databaseUrl = env.DATABASE_URL;
 const target = describeDatabaseUrl(databaseUrl);
 
-const mismatch = findPortMismatch(databaseUrl, process.env.POSTGRES_PORT);
+const mismatch = findPortMismatch(databaseUrl, env.POSTGRES_PORT);
 if (mismatch) {
   console.error(mismatch);
   process.exit(1);

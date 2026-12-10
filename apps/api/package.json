@@ -16,7 +16,8 @@
     "@graphql-yoga/plugin-csrf-prevention": "^4.1.1",
     "graphql": "catalog:",
     "graphql-yoga": "^6.1.1",
-    "i18n-iso-countries": "^7.14.0"
+    "i18n-iso-countries": "^7.14.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

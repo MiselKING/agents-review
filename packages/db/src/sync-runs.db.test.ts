@@ -1,7 +1,9 @@
+import { loadEnv } from '@agents-review/shared/env';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createDb } from './client.ts';
+import { dbSchema } from './env.ts';
 import { inRollback, type Tx } from './rollback.ts';
 import { audiences, syncBatches, syncRuns } from './schema.ts';
 import {
@@ -13,7 +15,7 @@ import {
   listSyncRuns,
 } from './sync-runs.ts';
 
-const { db, pool } = createDb();
+const { db, pool } = createDb(loadEnv(dbSchema).DATABASE_URL);
 afterAll(() => pool.end());
 
 const ALIVE = sql`now()`;

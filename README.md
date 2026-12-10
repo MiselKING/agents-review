@@ -52,9 +52,10 @@ Every time:
 docker compose up -d
 pnpm dev
 ```
-Open http://localhost:5173. The API is at http://localhost:4000/graphql. Ports: web 5173, API 4000, mock ad platform 4100, Postgres 5432, all set from `.env`.
+Open http://localhost:5173. The API is at http://localhost:4000/graphql, with GraphiQL there in a browser while `API_GRAPHIQL=true`. `/health` says the API is up. Ports: web 5173, API 4000, mock ad platform 4100, Postgres 5432, all set from `.env`.
 
 - Stop: `Ctrl+C`, then `docker compose stop`.
+- A program that stops with "Invalid environment variables" names what's missing: copy those lines from `.env.example` into your `.env` (it only gets copied on the first run).
 - Tests and other commands: [AGENTS.md](AGENTS.md#commands). Stop `pnpm dev` before `pnpm test:e2e`, which starts its own servers on the same ports.
 - View the data: `pnpm --filter ./packages/db exec drizzle-kit studio`, then open https://local.drizzle.studio.
 - Before/after screenshots of the pages your change affects: `pnpm screenshot` (output in `screenshots/`, options with `--help`).

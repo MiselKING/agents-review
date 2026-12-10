@@ -15,7 +15,7 @@ Read the PR description and the issue it closes first, then make three passes ov
 - **Important:** must be fixed before merge. A bug a user or the sync can hit, a security problem, an unmet acceptance criterion, a broken AGENTS.md "Never" or "Ask first" rule, or a bug fix without a test that fails without it.
 - **Nit:** would be better, but merging without it is fine. Naming, small duplication, a clearer test name.
 
-Report every Important finding and at most 5 nits, the most useful first. If you can't tell whether something is a bug, say what you'd need to know; don't report it as Important. Nothing to report is a valid review.
+Report every Important finding and at most 10 nits, the most useful first. If you can't tell whether something is a bug, say what you'd need to know; don't report it as Important. Nothing to report is a valid review.
 
 ## Always check
 

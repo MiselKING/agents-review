@@ -43,17 +43,17 @@ describe('main', () => {
     [
       'without a destination',
       { DATABASE_URL: ENV.DATABASE_URL },
-      'Missing environment variable SYNC_DESTINATION_URL',
+      '✖ SYNC_DESTINATION_URL: missing',
     ],
     [
       'with a destination that is not http',
       { ...ENV, SYNC_DESTINATION_URL: 'ftp://localhost' },
-      'SYNC_DESTINATION_URL must be an http or https URL, got "ftp://localhost".',
+      '✖ SYNC_DESTINATION_URL: must be an http or https URL',
     ],
     [
       'without a database',
       { SYNC_DESTINATION_URL: ENV.SYNC_DESTINATION_URL },
-      'Missing environment variable DATABASE_URL',
+      '✖ DATABASE_URL: missing',
     ],
   ])('exits with 1 %s, before starting', async (_label, env, message) => {
     const { errors, run, exit } = setup(env);
@@ -118,8 +118,6 @@ describe('index.ts', () => {
     );
     if (!(failure instanceof Error)) throw new Error('Expected the process to fail.');
     expect(failure).toMatchObject({ code: 1 });
-    expect(Reflect.get(failure, 'stderr')).toContain(
-      'Missing environment variable SYNC_DESTINATION_URL',
-    );
+    expect(Reflect.get(failure, 'stderr')).toContain('✖ SYNC_DESTINATION_URL: missing');
   });
 });

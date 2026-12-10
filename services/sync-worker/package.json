@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@agents-review/db": "workspace:*",
-    "@agents-review/shared": "workspace:*"
+    "@agents-review/shared": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

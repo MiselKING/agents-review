@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 
-import { readPort } from '@agents-review/shared/env';
+import { port } from '@agents-review/shared/env';
 
 import { isPageId, PAGE_IDS, type PageId } from './pages.ts';
 
@@ -151,10 +151,15 @@ export function settingsFromEnv(env: Record<string, string | undefined>): RunSet
       throw new Error(`${name} is not set. Run the screenshots with \`pnpm screenshot\`.`);
     return value;
   };
+  const requiredPort = (name: string) => {
+    const result = port.safeParse(required(name));
+    if (!result.success) throw new Error(`${name} must be a port number from 1 to 65535.`);
+    return result.data;
+  };
   const servers = (prefix: string): Servers => ({
     dir: required(`${prefix}_DIR`),
-    apiPort: readPort(`${prefix}_API_PORT`, env),
-    webPort: readPort(`${prefix}_WEB_PORT`, env),
+    apiPort: requiredPort(`${prefix}_API_PORT`),
+    webPort: requiredPort(`${prefix}_WEB_PORT`),
   });
 
   const names = required('SCREENSHOT_SIDES').split(',');

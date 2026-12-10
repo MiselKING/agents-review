@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/client.ts",
+    "./env": "./src/env.ts",
     "./audience-members": "./src/audience-members.ts",
     "./audiences": "./src/audiences.ts",
     "./customers": "./src/customers.ts",
@@ -24,7 +25,8 @@
   "dependencies": {
     "@agents-review/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

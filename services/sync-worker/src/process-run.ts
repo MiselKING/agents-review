@@ -1,4 +1,4 @@
-import type { Queryable } from '@agents-review/db';
+import { failureReason, type Queryable } from '@agents-review/db';
 import {
   findSyncRun,
   finishSyncRun,
@@ -28,8 +28,11 @@ export interface WorkerDeps {
   signal: AbortSignal;
 }
 
-export const describeError = (error: unknown) =>
-  maskEmails(error instanceof Error ? error.message : String(error));
+export function describeError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const reason = failureReason(error);
+  return maskEmails([message, reason && `reason: ${reason}`].filter(Boolean).join('\n'));
+}
 
 function retryDelay({ policy, random }: WorkerDeps, attempts: number): number {
   const base = policy.backoffMs[Math.min(attempts, policy.backoffMs.length) - 1] ?? 0;

@@ -18,8 +18,6 @@ describe('describeDatabaseUrl', () => {
 });
 
 describe('findNonLocalDatabase', () => {
-  const noEnv = {};
-
   it.each([
     'postgres://user:s3cret@localhost:5433/agents_review',
     'postgres://user:s3cret@LOCALHOST/agents_review',
@@ -30,10 +28,8 @@ describe('findNonLocalDatabase', () => {
     'postgres://user:s3cret@%2Fvar%2Frun%2Fpostgresql/agents_review',
     'postgres://user:s3cret@db.example.com/agents_review?host=localhost',
     'postgresql://user:s3cret@localhost:5432/agents_review',
-    // No host anywhere: pg connects to localhost.
-    'postgres:///agents_review',
   ])('allows the local database %s', (databaseUrl) => {
-    expect(findNonLocalDatabase(databaseUrl, noEnv)).toBeUndefined();
+    expect(findNonLocalDatabase(databaseUrl)).toBeUndefined();
   });
 
   it.each([
@@ -44,7 +40,7 @@ describe('findNonLocalDatabase', () => {
     ['postgres://user:s3cret@localhost/agents_review?host=db.example.com', 'db.example.com'],
     ['postgres:///agents_review?host=db.example.com', 'db.example.com'],
   ])('refuses %s, naming the host without the credentials', (databaseUrl, host) => {
-    const message = findNonLocalDatabase(databaseUrl, noEnv);
+    const message = findNonLocalDatabase(databaseUrl);
     expect(message).toMatch(/only runs against a local database/);
     expect(message).toContain(`points to ${host}.`);
     expect(message).not.toContain('s3cret');
@@ -58,7 +54,7 @@ describe('findNonLocalDatabase', () => {
     'mysql://user:s3cret@localhost/agents_review',
     'http://user:s3cret@localhost/agents_review',
   ])('refuses %s, since only postgres: and postgresql: URLs are checked', (databaseUrl) => {
-    const message = findNonLocalDatabase(databaseUrl, noEnv);
+    const message = findNonLocalDatabase(databaseUrl);
     expect(message).toBeDefined();
     expect(message).toMatch(/only runs against a local database/);
     expect(message).not.toContain('s3cret');
@@ -67,7 +63,6 @@ describe('findNonLocalDatabase', () => {
   it('refuses more than one host parameter, since pg connects to the last one', () => {
     const message = findNonLocalDatabase(
       'postgres://user:s3cret@localhost/agents_review?host=localhost&host=db.example.com',
-      noEnv,
     );
     expect(message).toMatch(/more than one host parameter/);
   });
@@ -75,26 +70,23 @@ describe('findNonLocalDatabase', () => {
   it("refuses a URL it can't read, without repeating it", () => {
     const message = findNonLocalDatabase(
       'postgres://user:s3cret@/agents_review?host=/var/run/postgresql',
-      noEnv,
     );
     expect(message).toMatch(/isn't a URL this check can read/);
     expect(message).not.toContain('s3cret');
   });
 
-  it('uses PGHOST when the URL has no host, as pg does', () => {
-    const noHost = 'postgres:///agents_review';
-    expect(findNonLocalDatabase(noHost, { PGHOST: 'db.example.com' })).toMatch(/db\.example\.com/);
-    expect(findNonLocalDatabase(noHost, { PGHOST: 'localhost' })).toBeUndefined();
+  it('refuses a URL with no host, since pg would take it from elsewhere, such as PGHOST', () => {
+    expect(findNonLocalDatabase('postgres:///agents_review')).toMatch(/names no host/);
   });
 });
 
 describe('findPortMismatch', () => {
   it('passes when the ports match or POSTGRES_PORT is unset', () => {
-    expect(findPortMismatch(url, '5433')).toBeUndefined();
+    expect(findPortMismatch(url, 5433)).toBeUndefined();
     expect(findPortMismatch(url, undefined)).toBeUndefined();
   });
 
   it('reports both ports when they differ', () => {
-    expect(findPortMismatch(url, '5432')).toMatch(/port 5433 but POSTGRES_PORT is 5432/);
+    expect(findPortMismatch(url, 5432)).toMatch(/port 5433 but POSTGRES_PORT is 5432/);
   });
 });

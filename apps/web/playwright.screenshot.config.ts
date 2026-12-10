@@ -1,5 +1,7 @@
 import { join } from 'node:path';
 
+import { dbSchema } from '@agents-review/db/env';
+import { loadEnv } from '@agents-review/shared/env';
 import { defineConfig } from '@playwright/test';
 
 import { appServers, loadRepoEnv, requireLocalDatabase } from './playwright.servers';
@@ -8,7 +10,7 @@ import { type Servers, settingsFromEnv } from './screenshot/options';
 
 // Run by `pnpm screenshot` (screenshot/cli.ts), which sets the SCREENSHOT_* variables.
 loadRepoEnv();
-requireLocalDatabase();
+requireLocalDatabase(loadEnv(dbSchema).DATABASE_URL);
 
 const settings = settingsFromEnv(process.env);
 

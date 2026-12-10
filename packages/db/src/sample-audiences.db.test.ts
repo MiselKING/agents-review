@@ -1,12 +1,14 @@
+import { loadEnv } from '@agents-review/shared/env';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createDb } from './client.ts';
+import { dbSchema } from './env.ts';
 import { inRollback } from './rollback.ts';
 import { SAMPLE_AUDIENCES, seedSampleAudiences } from './sample-audiences.ts';
 import { audiences } from './schema.ts';
 
-const { db, pool } = createDb();
+const { db, pool } = createDb(loadEnv(dbSchema).DATABASE_URL);
 afterAll(() => pool.end());
 
 describe('seedSampleAudiences', () => {

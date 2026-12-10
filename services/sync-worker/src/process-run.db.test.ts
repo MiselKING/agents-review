@@ -1,5 +1,7 @@
 import { createDb } from '@agents-review/db';
+import { dbSchema } from '@agents-review/db/env';
 import { claimSyncRun, snapshotSyncRun } from '@agents-review/db/sync-runs';
+import { loadEnv } from '@agents-review/shared/env';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createDestination } from './destination.ts';
@@ -7,7 +9,7 @@ import { DEFAULT_POLICY } from './policy.ts';
 import { processRun, type WorkerDeps } from './process-run.ts';
 import { type FakePlatform, type Step, startFakePlatform } from './test/fake-platform.ts';
 
-const { db, pool } = createDb();
+const { db, pool } = createDb(loadEnv(dbSchema).DATABASE_URL);
 afterAll(() => pool.end());
 
 const created = { audiences: [] as number[], countries: [] as string[] };
