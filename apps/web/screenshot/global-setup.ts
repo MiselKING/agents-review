@@ -1,4 +1,6 @@
 import { createDb } from '@agents-review/db';
+import { dbSchema } from '@agents-review/db/env';
+import { loadEnv } from '@agents-review/shared/env';
 
 import { createFixture, removeFixture } from './fixture.ts';
 
@@ -11,8 +13,13 @@ const LOCK_KEY = 7_276_150_076;
  * Postgres drops the lock if the run crashes.
  */
 export default async function globalSetup() {
-  const { pool } = createDb();
+  // Playwright loads this file by path, so it reads the env the config has already checked.
+  const { pool } = createDb(loadEnv(dbSchema).DATABASE_URL);
   const lock = await pool.connect();
+  // A dropped connection loses the lock, so end the run instead of letting a second one in.
+  lock.on('error', (error) => {
+    throw error;
+  });
   const release = async () => {
     lock.release();
     await pool.end();

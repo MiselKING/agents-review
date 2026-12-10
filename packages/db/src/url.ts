@@ -13,12 +13,9 @@ const ONLY_LOCAL =
 /**
  * Error message when DATABASE_URL points anywhere but a local database, or undefined when it's
  * local. For tools that write test data, such as the e2e tests and `pnpm screenshot`. Checks the
- * host pg connects to: a `host` query parameter wins, then the URL's host, then PGHOST.
+ * host pg connects to: a `host` query parameter wins over the URL's host.
  */
-export function findNonLocalDatabase(
-  databaseUrl: string,
-  env: Record<string, string | undefined> = process.env,
-): string | undefined {
+export function findNonLocalDatabase(databaseUrl: string): string | undefined {
   let url: URL;
   try {
     url = new URL(databaseUrl);
@@ -35,7 +32,9 @@ export function findNonLocalDatabase(
   if (hostParams.length > 1) return `DATABASE_URL has more than one host parameter. ${ONLY_LOCAL}`;
 
   const hostname = decodeURIComponent(url.hostname).replace(/^\[(.+)\]$/, '$1');
-  const host = hostParams[0] || hostname || env.PGHOST || 'localhost';
+  const host = hostParams[0] || hostname;
+  // pg would then take the host from elsewhere, such as PGHOST.
+  if (!host) return `DATABASE_URL names no host. ${ONLY_LOCAL}`;
   // A path is a Unix socket, which is always on this machine.
   if (host.startsWith('/') || LOCAL_HOSTS.has(host.toLowerCase())) return undefined;
   return `DATABASE_URL points to ${host}. ${ONLY_LOCAL}`;
@@ -47,10 +46,10 @@ export function findNonLocalDatabase(
  */
 export function findPortMismatch(
   databaseUrl: string,
-  postgresPort: string | undefined,
+  postgresPort: number | undefined,
 ): string | undefined {
-  if (postgresPort === undefined || postgresPort === '') return undefined;
-  const urlPort = new URL(databaseUrl).port || '5432';
+  if (postgresPort === undefined) return undefined;
+  const urlPort = Number(new URL(databaseUrl).port || 5432);
   if (urlPort === postgresPort) return undefined;
   return `DATABASE_URL uses port ${urlPort} but POSTGRES_PORT is ${postgresPort}. Update one of them in .env so they match.`;
 }

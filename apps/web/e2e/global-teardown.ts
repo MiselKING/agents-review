@@ -1,6 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { createDb } from '@agents-review/db';
+import { dbSchema } from '@agents-review/db/env';
+import { loadEnv } from '@agents-review/shared/env';
 
 import { E2E_PREFIX } from './helpers';
 
@@ -10,7 +12,8 @@ const ofE2eAudiences = `audience_id in (select id from audiences where name like
 
 /** Deletes every audience the e2e tests made, this run's and leftovers, with its sync runs. */
 export default async function globalTeardown() {
-  const { pool } = createDb();
+  // Playwright loads this file by path, so it reads the env the config has already checked.
+  const { pool } = createDb(loadEnv(dbSchema).DATABASE_URL);
   try {
     const deadline = Date.now() + RUNNING_WAIT_MS;
     while (Date.now() < deadline) {

@@ -2,7 +2,9 @@
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as z from 'zod';
 
+import type { portsSchema } from '../env.ts';
 import { webModuleGraph } from './module-graph.ts';
 import { PAGES } from './pages.ts';
 
@@ -17,8 +19,11 @@ describe('webModuleGraph', () => {
 
   it("has the app's entry, every page and their imports, from the repo root", async () => {
     // vite.config.ts needs the ports; CI has no .env, and a build never listens on them.
-    vi.stubEnv('API_PORT', process.env.API_PORT || '4000');
-    vi.stubEnv('WEB_PORT', process.env.WEB_PORT || '5173');
+    const ports: Record<keyof z.output<typeof portsSchema>, string> = {
+      API_PORT: '1',
+      WEB_PORT: '2',
+    };
+    for (const [name, port] of Object.entries(ports)) vi.stubEnv(name, port);
     const graph = await webModuleGraph(webDir, repoRoot);
 
     expect(graph.get('apps/web/index.html')).toContain('apps/web/src/main.tsx');

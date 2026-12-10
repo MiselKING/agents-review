@@ -60,6 +60,33 @@ describe('runLoop', () => {
     expect(lines).toContain('run 9: stopped by an unexpected error: lost [email]');
   });
 
+  it('logs the code of an error that has no message, such as an unreachable database', async () => {
+    const { deps, controller, lines } = fakeDeps();
+    await runLoop(deps, {
+      claim: () => {
+        controller.abort();
+        return Promise.reject(Object.assign(new AggregateError([], ''), { code: 'ECONNREFUSED' }));
+      },
+      process: () => Promise.resolve(),
+    });
+    expect(lines).toEqual(['Could not look for queued runs: reason: ECONNREFUSED']);
+  });
+
+  it('logs why a query failed, with emails masked', async () => {
+    const { deps, controller, lines } = fakeDeps();
+    const cause = new Error('terminating connection, ann@example.com');
+    await runLoop(deps, {
+      claim: () => {
+        controller.abort();
+        return Promise.reject(new Error('Failed query: update', { cause }));
+      },
+      process: () => Promise.resolve(),
+    });
+    expect(lines).toEqual([
+      'Could not look for queued runs: Failed query: update\nreason: terminating connection, [email]',
+    ]);
+  });
+
   it('stops at once when already told to stop', async () => {
     const { deps, controller } = fakeDeps();
     controller.abort();

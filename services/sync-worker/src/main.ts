@@ -1,12 +1,12 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { createDb } from '@agents-review/db';
-import { requireEnv } from '@agents-review/shared/env';
+import { type Env, loadEnv } from '@agents-review/shared/env';
 
 import { createDestination } from './destination.ts';
+import { envSchema } from './env.ts';
 import { DEFAULT_POLICY } from './policy.ts';
 import type { WorkerDeps } from './process-run.ts';
-import { readSettings, type WorkerSettings } from './settings.ts';
 import { runWorker } from './worker.ts';
 
 const STOP_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
@@ -18,7 +18,7 @@ export interface SignalSource {
 }
 
 export interface MainOptions {
-  env?: Record<string, string | undefined>;
+  env?: Env;
   signals?: SignalSource;
   log?: (line: string) => void;
   logError?: (line: string) => void;
@@ -32,23 +32,22 @@ export const sleep = (ms: number, signal: AbortSignal) =>
 
 /** Starts the worker and resolves with the exit code once it has stopped. */
 export async function main({
-  env = process.env,
+  env,
   signals = process,
   log = console.log,
   logError = console.error,
   run = runWorker,
 }: MainOptions = {}): Promise<number> {
-  let settings: WorkerSettings;
-  let databaseUrl: string;
+  let settings: ReturnType<typeof loadEnv<typeof envSchema>>;
   try {
-    settings = readSettings(env);
-    databaseUrl = requireEnv('DATABASE_URL', env);
+    settings = loadEnv(envSchema, env);
   } catch (error) {
     logError(error instanceof Error ? error.message : String(error));
     return 1;
   }
 
-  const { db, pool } = createDb(databaseUrl);
+  const destinationUrl = new URL(settings.SYNC_DESTINATION_URL);
+  const { db, pool } = createDb(settings.DATABASE_URL);
   const controller = new AbortController();
   const stop = (signal: string) => () => {
     log(`Sync worker stopping (${signal}); finishing the request in flight`);
@@ -57,11 +56,11 @@ export async function main({
   const handlers = STOP_SIGNALS.map((signal) => [signal, stop(signal)] as const);
   for (const [signal, handler] of handlers) signals.once(signal, handler);
 
-  log(`Sync worker started, sending to ${settings.destinationUrl.origin}`);
+  log(`Sync worker started, sending to ${destinationUrl.origin}`);
   try {
     await run({
       db,
-      destination: createDestination(settings.destinationUrl, {
+      destination: createDestination(destinationUrl, {
         timeoutMs: DEFAULT_POLICY.requestTimeoutMs,
       }),
       policy: DEFAULT_POLICY,

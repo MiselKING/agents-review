@@ -22,3 +22,4 @@ catalog:
   graphql: ^17.1.0
   typescript: ^7.0.2
   vitest: ^5.1.2
+  zod: ^4.6.7

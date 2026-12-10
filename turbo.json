@@ -4,6 +4,7 @@
   "globalEnv": [
     "WEB_PORT",
     "API_PORT",
+    "API_GRAPHIQL",
     "MOCK_DESTINATION_PORT",
     "POSTGRES_PORT",
     "DATABASE_URL",

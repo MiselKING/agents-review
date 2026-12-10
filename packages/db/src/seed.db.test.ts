@@ -1,7 +1,9 @@
+import { loadEnv } from '@agents-review/shared/env';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createDb } from './client.ts';
+import { dbSchema } from './env.ts';
 import { customers, events } from './schema.ts';
 import {
   SEED_CUSTOMER_COUNT,
@@ -11,7 +13,7 @@ import {
 } from './seed-data.ts';
 import { seedDatabase } from './seed-database.ts';
 
-const { db, pool } = createDb();
+const { db, pool } = createDb(loadEnv(dbSchema).DATABASE_URL);
 afterAll(() => pool.end());
 
 async function snapshot() {

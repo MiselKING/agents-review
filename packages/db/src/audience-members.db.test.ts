@@ -3,15 +3,17 @@ import type {
   FilterCondition,
   TimeWindow,
 } from '@agents-review/shared/audience-filter';
+import { loadEnv } from '@agents-review/shared/env';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { countAudienceMembers, listAudienceMembers } from './audience-members.ts';
 import { createDb } from './client.ts';
+import { dbSchema } from './env.ts';
 import { customers, events } from './schema.ts';
 import { seedDatabase } from './seed-database.ts';
 
-const { db, pool } = createDb();
+const { db, pool } = createDb(loadEnv(dbSchema).DATABASE_URL);
 afterAll(() => pool.end());
 
 const now = new Date();

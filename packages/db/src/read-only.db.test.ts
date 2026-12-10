@@ -1,11 +1,13 @@
+import { loadEnv } from '@agents-review/shared/env';
 import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createDb } from './client.ts';
+import { dbSchema } from './env.ts';
 import { inReadOnly, READ_ONLY_VIOLATION } from './read-only.ts';
 import { audiences } from './schema.ts';
 
-const { db, pool } = createDb();
+const { db, pool } = createDb(loadEnv(dbSchema).DATABASE_URL);
 afterAll(() => pool.end());
 
 /** The Postgres error code of `error` or of the error it wraps. */

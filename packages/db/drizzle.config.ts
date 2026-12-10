@@ -1,18 +1,16 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { loadEnv } from '@agents-review/shared/env';
 import { defineConfig } from 'drizzle-kit';
+
+import { dbSchema } from './src/env.ts';
 
 // drizzle-kit runs from packages/db; load the repo-root .env (it doesn't override real env vars).
 const envFile = resolve(process.cwd(), '../../.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  throw new Error(
-    'Missing environment variable DATABASE_URL. Copy .env.example to .env in the repo root.',
-  );
-}
+const url = loadEnv(dbSchema).DATABASE_URL;
 
 export default defineConfig({
   dialect: 'postgresql',

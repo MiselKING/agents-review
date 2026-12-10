@@ -1,8 +1,10 @@
 import type { AudienceFilter } from '@agents-review/shared/audience-filter';
+import { loadEnv } from '@agents-review/shared/env';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createDb } from './client.ts';
+import { dbSchema } from './env.ts';
 import { inRollback as inRollbackOn, type Tx } from './rollback.ts';
 import { audiences, customers, events, syncBatches, syncRuns } from './schema.ts';
 
@@ -12,7 +14,7 @@ const testDefinition: AudienceFilter = {
   conditions: [{ kind: 'attribute', field: 'country', operator: 'is', value: 'DEU' }],
 };
 
-const { db, pool } = createDb();
+const { db, pool } = createDb(loadEnv(dbSchema).DATABASE_URL);
 afterAll(() => pool.end());
 
 const inRollback = <T>(run: (tx: Tx) => Promise<T>) => inRollbackOn(db, run);

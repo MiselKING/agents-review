@@ -2,7 +2,9 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { findNonLocalDatabase } from '@agents-review/db';
-import { requireEnv } from '@agents-review/shared/env';
+import type * as z from 'zod';
+
+import type { portsSchema } from './env';
 
 export const webDir = fileURLToPath(new URL('.', import.meta.url));
 
@@ -13,8 +15,8 @@ export function loadRepoEnv() {
 }
 
 /** Stops the run unless DATABASE_URL is local: the tests and screenshots write to it. */
-export function requireLocalDatabase() {
-  const problem = findNonLocalDatabase(requireEnv('DATABASE_URL'));
+export function requireLocalDatabase(databaseUrl: string) {
+  const problem = findNonLocalDatabase(databaseUrl);
   if (problem) throw new Error(problem);
 }
 
@@ -32,7 +34,11 @@ export function appServers({
   reuse: boolean;
   name?: string;
 }) {
-  const env = { API_PORT: String(apiPort), WEB_PORT: String(webPort) };
+  // Keys typed by the schema, so renaming a variable there fails typecheck here.
+  const env: Record<keyof z.output<typeof portsSchema>, string> = {
+    API_PORT: String(apiPort),
+    WEB_PORT: String(webPort),
+  };
   return [
     {
       name: `${name}API`,

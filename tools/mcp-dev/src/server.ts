@@ -4,11 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { createDb, type Db } from '@agents-review/db';
+import { loadEnv } from '@agents-review/shared/env';
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
 
 import { getFailedCiLog, parseRemote, type Repo } from './ci-log.ts';
+import { envSchema } from './env.ts';
 import { problem, type ToolText } from './result.ts';
 import { readSyncRun } from './sync-run.ts';
 
@@ -17,11 +19,13 @@ const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const envFile = `${repoRoot}.env`;
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
+const env = loadEnv(envSchema);
+
 let database: { db: Db; url: string } | undefined;
 
 /** Connects on first use, so the CI tool works without Postgres. Every transaction is read-only. */
 function connect(): { db: Db; url: string } | undefined {
-  const url = process.env.DATABASE_URL;
+  const url = env.DATABASE_URL;
   if (!url) return undefined;
   database ??= {
     db: createDb(url, {
@@ -97,7 +101,7 @@ function createServer(): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (input) =>
-      reply(await getFailedCiLog(input, { token: process.env.GITHUB_MCP_TOKEN, repo: gitHubRepo })),
+      reply(await getFailedCiLog(input, { token: env.GITHUB_MCP_TOKEN, repo: gitHubRepo })),
   );
 
   return server;
