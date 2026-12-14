@@ -77,7 +77,7 @@ Issue → agent builds on a branch → draft PR → CI → AI review → my revi
 7. **Merge.** Only I merge, with green CI.
 
 Side flows:
-- **Renovate** opens dependency PRs weekly. New versions wait 3 days (`minimumReleaseAge` in `renovate.json` and `pnpm-workspace.yaml`). Claude doesn't review or fix them on its own; comment `@claude` if CI fails. Approve and merge, or close to skip. Don't push to Renovate's branches or resolve their conflicts by hand: it stops rebasing a branch someone else changed.
+- **Renovate** is off for now: `"enabled": false` in `renovate.json`; delete that line to turn it back on. When on, it opens dependency PRs weekly. New versions wait 3 days (`minimumReleaseAge` in `renovate.json` and `pnpm-workspace.yaml`). Claude doesn't review or fix them on its own; comment `@claude` if CI fails. Approve and merge, or close to skip. Don't push to Renovate's branches or resolve their conflicts by hand: it stops rebasing a branch someone else changed.
 - **Visual changes**: the "visual change" issue form, then the `agent:build` label as usual. CI can't attach images to a PR yet, so run `/screenshot-ui` locally on the branch to check the result and post the screenshots.
 - **Security**: CodeQL, secret scanning and Dependabot alerts run without AI. REVIEW.md has a "Sensitive paths" checklist that the reviews go through when a PR touches the sync worker, `.github/`, agent config or config files.
 
@@ -111,7 +111,7 @@ What the workflows rely on, and why each piece exists. The problems behind these
 - **Repository variable `APP_BOT_LOGIN`**: the App's slug (from `github.com/apps/<slug>`) plus `[bot]`. The only bot allowed to start Claude, so CI on the App's pushes can be reviewed and fixed.
 - **Rulesets on `main`**: PR required, `ci` must pass, squash only, no force pushes, 1 approval. I merge my own PRs through an admin bypass. No force pushes on any branch except Renovate's.
 - **CodeRabbit**: installed, automatic reviews off, with a review seat for the App's bot (it skips PRs opened by a bot without one). Uses REVIEW.md as its guidelines.
-- **Renovate**, **CodeQL**, **Dependabot alerts** and **secret scanning**: turned on in the repo settings.
+- **CodeQL**, **Dependabot alerts** and **secret scanning**: turned on in the repo settings. **Renovate**: installed, turned off in `renovate.json`.
 
 ## Agent setup
 Everything an agent needs is in the repo, so a clone, the dev container and CI all get the same setup.
